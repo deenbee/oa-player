@@ -1,0 +1,50 @@
+# Used only for the ARM64 snap: electron-builder has no working ARM64 recipe.
+# The x64 snap is built by electron-builder (see "snap" in package.json).
+# Expects release/linux-arm64-unpacked to exist before running snapcraft.
+name: oa-player
+base: core22
+adopt-info: app
+summary: Pure Sound, Crystal Design
+description: |
+  OA Player is a high-fidelity music player with DSP effects, playlists,
+  web radios and visualizers.
+grade: stable
+confinement: strict
+
+architectures:
+  - build-on: arm64
+
+apps:
+  oa-player:
+    command: app/oa-player --no-sandbox
+    extensions: [gnome]
+    environment:
+      DISABLE_WAYLAND: '1'
+      XDG_SESSION_TYPE: x11
+    plugs:
+      - audio-playback
+      - browser-support
+      - home
+      - network
+      - network-bind
+      - opengl
+      - pulseaudio
+      - removable-media
+      - unity7
+
+parts:
+  app:
+    plugin: dump
+    source: release/linux-arm64-unpacked
+    organize:
+      '*': app/
+    stage-packages:
+      - libasound2
+      - libnspr4
+      - libnss3
+      - libsecret-1-0
+      - libxss1
+      - libappindicator3-1
+    override-pull: |
+      craftctl default
+      craftctl set version="$(grep -m1 '"version"' "$CRAFT_PROJECT_DIR/package.json" | cut -d'"' -f4)"

@@ -99,7 +99,7 @@ Download from the [releases page](https://github.com/deenbee/oa-player/releases)
 | Windows (portable, no installation) | `.exe` | `.exe` |
 | Linux AppImage | ✅ | ✅ |
 | Linux .deb | ✅ | ✅ |
-| Linux .snap | ✅ | experimental |
+| Linux .snap | ✅ | ✅ |
 
 Snap Store: https://snapcraft.io/oa-player
 

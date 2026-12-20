@@ -31,29 +31,40 @@ jobs:
             release/*.deb
             release/*.snap
 
-  # electron-builder has no prebuilt snap template for arm64, so this one needs
-  # snapcraft on a native runner. It must not block the rest of the release.
+  # electron-builder cannot package an ARM64 snap for core22, so this one uses
+  # our own snap/snapcraft.yaml.
   snap-arm64:
-    name: Linux snap arm64 (experimental)
+    name: Linux snap arm64
     runs-on: ubuntu-22.04-arm
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: sudo snap install snapcraft --classic --channel=7.x/stable
       - run: npm ci
       - run: npx tsc && npx vite build
-      - run: npx electron-builder --linux snap --arm64 --publish never
-        env:
-          SNAP_DESTRUCTIVE_MODE: 'true'
+      - run: npx electron-builder --linux dir --arm64 --publish never
+      - uses: snapcore/action-build@v1
+        id: snapcraft
+      - name: Rename like the other packages
+        run: |
+          version=$(node -p "require('./package.json').version")
+          sudo mv "${{ steps.snapcraft.outputs.snap }}" "release/oa-player_${version}_arm64.snap"
       - uses: actions/upload-artifact@v4
         with:
           name: snap-arm64
           if-no-files-found: error
           path: release/*.snap
+      - name: Smoke test (must still be running after 30s)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb
+          sudo snap install --dangerous release/*_arm64.snap
+          code=0
+          timeout 30 xvfb-run -a snap run oa-player > run.log 2>&1 || code=$?
+          cat run.log
+          if [ "$code" != 124 ]; then echo "::error::oa-player exited with $code: $(tail -5 run.log | tr '\n' ' ')"; exit 1; fi
+          echo "::notice::snap arm64 started and stayed running"
 
   windows:
     name: Windows (portable exe x64/arm64)
