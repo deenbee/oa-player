@@ -1,0 +1,124 @@
+{
+  "name": "oa-player",
+  "version": "1.5.1",
+  "main": "dist-electron/main.js",
+  "description": "Pure Sound, Crystal Design",
+  "author": "Danubio Rodriguez",
+  "maintainer": "Softwalk technologies",
+  "homepage": "https://github.com/deenbee/oa-player",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && electron-builder",
+    "build:linux:arm64": "tsc && vite build && electron-builder --linux deb --arm64",
+    "build:linux:armv7l": "tsc && vite build && electron-builder --linux deb --armv7l",
+    "build:flatpak": "tsc && vite build && electron-builder --linux flatpak",
+    "preview": "vite preview"
+  },
+  "build": {
+    "appId": "com.softwalk.oaplayer",
+    "productName": "oa-player",
+    "directories": {
+      "output": "release"
+    },
+    "icon": "build/icon_512px.png",
+    "files": [
+      "dist",
+      "dist-electron",
+      "build"
+    ],
+    "extraResources": [
+      {
+        "from": "LICENSE.txt",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "snap",
+          "arch": "x64"
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "executableName": "oa-player",
+      "synopsis": "Pure Sound, Crystal Design",
+      "maintainer": "Softwalk technologies",
+      "category": "AudioVideo",
+      "icon": "build/icon_512px.png",
+      "desktop": {
+        "Name": "oa-player",
+        "Comment": "Pure Sound, Crystal Design",
+        "Categories": "AudioVideo;Player;Audio;Music;"
+      }
+    },
+    "deb": {
+      "desktop": {
+        "Icon": "icon"
+      },
+      "depends": [
+        "libasound2",
+        "libgbm1",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils"
+      ]
+    },
+    "snap": {
+      "summary": "Pure Sound, Crystal Design",
+      "description": "Pure Sound, Crystal Design",
+      "base": "core22",
+      "environment": {
+        "XDG_SESSION_TYPE": "x11"
+      }
+    }
+  },
+  "dependencies": {
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@types/three": "^0.185.4",
+    "clsx": "^1.2.1",
+    "framer-motion": "^10.12.16",
+    "howler": "^2.2.3",
+    "lucide-react": "^0.263.1",
+    "music-metadata": "^11.12.3",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tailwind-merge": "^1.13.2",
+    "three": "^0.186.0"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.11",
+    "@types/react": "^18.2.14",
+    "@types/react-dom": "^18.2.6",
+    "@vitejs/plugin-react": "^4.0.1",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.4.0",
+    "typescript": "^5.0.2",
+    "vite": "^4.3.9",
+    "vite-plugin-electron": "^0.11.2",
+    "vite-plugin-electron-renderer": "^0.14.5"
+  }
+}

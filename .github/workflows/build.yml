@@ -1,0 +1,94 @@
+name: Build
+
+on:
+  push:
+    tags: ['oa_player_*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (AppImage, deb x64/arm64 + snap x64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc && npx vite build
+      - run: npx electron-builder --linux AppImage deb --x64 --arm64 --publish never
+      - run: npx electron-builder --linux snap --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          if-no-files-found: error
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.snap
+
+  # electron-builder has no prebuilt snap template for arm64, so this one needs
+  # snapcraft on a native runner. It must not block the rest of the release.
+  snap-arm64:
+    name: Linux snap arm64 (experimental)
+    runs-on: ubuntu-22.04-arm
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: sudo snap install snapcraft --classic --channel=7.x/stable
+      - run: npm ci
+      - run: npx tsc && npx vite build
+      - run: npx electron-builder --linux snap --arm64 --publish never
+        env:
+          SNAP_DESTRUCTIVE_MODE: 'true'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap-arm64
+          if-no-files-found: error
+          path: release/*.snap
+
+  windows:
+    name: Windows (portable exe x64/arm64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc
+      - run: npx vite build
+      # One call per arch: a single call would pack both into one large exe.
+      - run: npx electron-builder --win portable --x64 --publish never
+      - run: npx electron-builder --win portable --arm64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          if-no-files-found: error
+          path: release/*.exe
+
+  release:
+    name: Draft release
+    needs: [linux, snap-arm64, windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "oa-player ${GITHUB_REF_NAME#oa_player_}" --generate-notes

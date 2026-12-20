@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OA Player</title>
+  <style>
+    /* Splash visible mientras el bundle carga/transforma (dev frío).
+       El body queda transparente para no romper las ventanas sin marco;
+       solo este div pinta el fondo y React lo elimina al montar. */
+    #boot {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #0d1117 0%, #050608 100%);
+      color: #f97316; font: 700 12px system-ui, sans-serif; letter-spacing: .2em;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="boot">CARGANDO…</div>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

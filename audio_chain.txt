@@ -1,0 +1,35 @@
+Nota la cadena de audio de la app es para:
+
+Tener en cuenta que es una cadena de "referencia" no esta el fichero actualizado ver cuidadosamente el codigo fuente.
+Cualquier cambio importante o duda puede ser consultada si se va a implementar algun cambio en la cadena.
+
+Abajo seria importante poner la fecha de la ultima actualizacion de la cadena de audio informando como esta conectada no modificar el pressente texto.
+Solo modificar el informe de cambio de cadena (ver abajo).
+
+La idea de la cadena es para que funcionen archivos locales/web/Jamendo Api/Audius Api y todas
+las fuentes puedan ser procesadas por el dsp:
+
+
+1. Etapa de Entrada:
+
+Source Gain: Control de entrada (-20dB a 0dB).
+
+2. Etapa de Textura (Modular) [solo se puede usar un modo a la vez]:
+
+* Si se usa el modo Digital: Limpio.
+* Si se usa el modo Vinyl: Disco -> Cápsula -> Preamp.
+* Si se usa el modo Cassette: Cinta -> Cabezal.
+
+3. Etapa de Procesamiento Dinámico y Tonal (Tiene un switch que varia la cadena selectivamente, ver codigo fuente):
+
+*Bass Boost > Ensanchador Stereo > HighsExciter > Ecualizador (EQ)
+
+4. Etapa de Seguridad y Salida:
+
+* Limiter / Audio Clipping: (Aquí es donde controlas que nada pase de 0 dB o del techo que elijas).
+
+Salida final:
+
+* Balance > Master Volume (Control de salida final - Barra de volumen del reproductor).
+
+[informe de cambio de cadena]

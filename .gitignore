@@ -1,0 +1,39 @@
+# Dependencias
+jspm_packages/
+node_modules/
+flathub/
+
+# Carpetas de Compilación y Distribución (Electron / Web)
+dist/
+dist-electron/
+out/
+.electron-builder/
+release/
+build-dir/
+.flatpak-builder/
+
+# Caché de empaquetadores (Vite, Webpack, etc.)
+.cache/
+.vite/
+.eslintcache
+
+# Empaquetado final y residuales de builds de linux/debian
+*.exe
+*.deb
+*.AppImage
+*.snap
+*.Flatpak
+*.tar.xz
+*.tar.gz
+debian-binary
+get_sizes.js
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+*.log
+
+# Herramientas locales y cache de TypeScript
+.agents/
+.antigravitycli/
+*.tsbuildinfo

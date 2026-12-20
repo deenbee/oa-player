@@ -1,0 +1,247 @@
+[
+  {
+    "name": "80s 90s Germany Laut.fm",
+    "genre": "General",
+    "url": "https://80s-90s.stream.laut.fm/80s-90s"
+  },
+  {
+    "name": "Groove Salad Classic Soma.fm",
+    "genre": "Ambient, Chillout",
+    "url": "https://somafm.com/gsclassic.pls"
+  },
+  {
+    "name": "Groove Salad 1 Soma.fm",
+    "genre": "Ambient, Chillout",
+    "url": "https://somafm.com/groovesalad256.pls"
+  },
+  {
+    "name": "Groove Salad 2 Soma.fm",
+    "genre": "Ambient, Chillout",
+    "url": "https://somafm.com/groovesalad2256.pls"
+  },
+  {
+    "name": "Heavyweight Reggae Soma.fm",
+    "genre": "Reggae, Ska",
+    "url": "https://somafm.com/reggae256.pls"
+  },
+  {
+    "name": "Left Coast 70s Soma.fm",
+    "genre": "70s",
+    "url": "https://somafm.com/seventies320.pls"
+  },
+  {
+    "name": "Lush Soma.fm",
+    "genre": "General, Electronic",
+    "url": "https://somafm.com/lush.pls"
+  },
+  {
+    "name": "Specials Soma.fm",
+    "genre": "Jazz",
+    "url": "https://somafm.com/specials.pls"
+  },
+  {
+    "name": "Sonic Universe Soma.fm",
+    "genre": "Jazz",
+    "url": "https://somafm.com/sonicuniverse256.pls"
+  },
+  {
+    "name": "Indie Pop Rocks! Soma.fm",
+    "genre": "Indie, Pop",
+    "url": "https://somafm.com/indiepop.pls"
+  },
+  {
+    "name": "Vaporwaves Soma.fm",
+    "genre": "Vaporwave",
+    "url": "https://somafm.com/vaporwaves.pls"
+  },
+  {
+    "name": "Beatblender Soma.fm",
+    "genre": "Electronica",
+    "url": "https://somafm.com/beatblender130.pls"
+  },
+  {
+    "name": "Black Rock FM",
+    "genre": "Rock",
+    "url": "https://somafm.com/brfm130.pls"
+  },
+  {
+    "name": "Bootliquor Soma.fm",
+    "genre": "Rock",
+    "url": "https://somafm.com/bootliquor320.pls"
+  },
+  {
+    "name": "Bossa Beyond (Special)",
+    "genre": "Bossa",
+    "url": "https://somafm.com/m3u/bossa256.m3u"
+  },
+  {
+    "name": "Chillits Radio (Special)",
+    "genre": "Chillout",
+    "url": "https://somafm.com/chillits256.pls"
+  },
+  {
+    "name": "Cliqhop IDM",
+    "genre": "Chillout, IDM",
+    "url": "https://somafm.com/cliqhop256.pls"
+  },
+  {
+    "name": "Cover Channel",
+    "genre": "Pop, Covers, General",
+    "url": "https://somafm.com/covers.pls"
+  },
+  {
+    "name": "90s Party RS2",
+    "genre": "90s",
+    "url": "https://stream.rs2.de/rs2-90er-party/mp3-192/"
+  },
+  {
+    "name": "Deep House Ibiza",
+    "genre": "House",
+    "url": "https://radio4.vip-radios.fm:18015/stream-128kmp3-DeepHouseIbiza"
+  },
+  {
+    "name": "Costa del mar: Deep-house",
+    "genre": "House",
+    "url": "https://radio4.cdm-radio.com:18012/stream-mp3-Deep"
+  },
+  {
+    "name": "Ibiza Stardust Radio",
+    "genre": "House",
+    "url": "https://www.radioking.com/play/ibiza-stardust-radio-1"
+  },
+  {
+    "name": "Calma Radio",
+    "genre": "Chillout",
+    "url": "https://ams-pioneer02.dedicateware.com:1120/jopcriqa/1/winamp.m3u"
+  },
+  {
+    "name": "Space Station Soma.fm",
+    "genre": "Ambient",
+    "url": "http://api.somafm.com/spacestation.pls"
+  },
+  {
+    "name": "Beach Chill Radio",
+    "genre": "Chillout, Ambient",
+    "url": "https://quincy.torontocast.com:2975/stream"
+  },
+  {
+    "name": "Lofi",
+    "genre": "Lofi, Chillout",
+    "url": "https://stream.laut.fm/lofi-radio"
+  },
+  {
+    "name": "Panda Lounge",
+    "genre": "Lofi, Chillout, Easy Listening",
+    "url": "https://pandalounge.stream.laut.fm/pandalounge"
+  },
+  {
+    "name": "Bigfm Lofi Focus",
+    "genre": "Lofi, Chillout",
+    "url": "https://stream.bigfm.de/exlofifocus/mp3-192/"
+  },
+  {
+    "name": "Rai Radio Classica",
+    "genre": "Classical",
+    "url": "https://icestreaming.rai.it/5.mp3"
+  },
+  {
+    "name": "EPIC CLASSICAL - Classical Piano",
+    "genre": "Classical",
+    "url": "https://stream.epic-classical.com/classical-piano"
+  },
+  {
+    "name": "EPIC CLASSICAL - Classical Violin",
+    "genre": "Classical",
+    "url": "https://stream.epic-classical.com/classical-violin"
+  },
+  {
+    "name": "EPIC CLASSICAL - Classical Study",
+    "genre": "Classical",
+    "url": "https://stream.epic-classical.com/classical-study"
+  },
+  {
+    "name": "EPIC CLASSICAL - Classical Coffee Bar",
+    "genre": "Classical",
+    "url": "https://stream.epic-classical.com/classical-coffee-bar"
+  },
+  {
+    "name": "EPIC CLASSICAL - Classical Guitar",
+    "genre": "Classical",
+    "url": "https://stream.epic-classical.com/classical-guitar"
+  },
+  {
+    "name": "House Nation",
+    "genre": "House",
+    "url": "https://stream.laut.fm/house-nation.pls"
+  },
+  {
+    "name": "90s Revival",
+    "genre": "90s",
+    "url": "https://stream.laut.fm/90er-revival.pls"
+  },
+  {
+    "name": "Ibiza Dancefloor",
+    "genre": "Dance, Electronic",
+    "url": "https://stream.laut.fm/ibizadancefloor.pls"
+  },
+  {
+    "name": "Music to Relax",
+    "genre": "General",
+    "url": "https://stream.laut.fm/music-to-relax.pls"
+  },
+  {
+    "name": "Double Bass FM",
+    "genre": "Techno, Pop, House",
+    "url": "https://stream.laut.fm/double-bass-fm.pls"
+  },
+  {
+    "name": "70s only - die Hits der 70er Jahre.",
+    "genre": "70s",
+    "url": "https://stream.laut.fm/70s.pls"
+  },
+  {
+    "name": "70s Hits",
+    "genre": "70s",
+    "url": "https://stream.laut.fm/70s-hits.pls"
+  },
+  {
+    "name": "Reggae",
+    "genre": "Reggae",
+    "url": "https://stream.laut.fm/reggae.pls"
+  },
+  {
+    "name": "Reggae One",
+    "genre": "Reggae",
+    "url": "https://stream.laut.fm/reggaeone.pls"
+  },
+  {
+    "name": "BigR Reggaeton",
+    "genre": "Reggaeton",
+    "url": "https://stream.laut.fm/reggaeton.pls"
+  },
+  {
+    "name": "Best of 80s",
+    "genre": "80s",
+    "url": "https://stream.laut.fm/best_of_80s.pls"
+  },
+  {
+    "name": "Hits 80s",
+    "genre": "80s",
+    "url": "https://stream.laut.fm/hits_80s.pls"
+  },
+  {
+    "name": "Move Da House Radio",
+    "genre": "House",
+    "url": "https://control.internet-radio.com:2199/tunein/movedahouse.pls"
+  },
+  {
+    "name": "Moon Mission Recordings",
+    "genre": "Electronica, House, Techno",
+    "url": "http://uk5.internet-radio.com:8306/listen.pls"
+  },
+  {
+    "name": "Zomp Radio",
+    "genre": "Electronica, House",
+    "url": "http://uk5.internet-radio.com:8245/listen.pls"
+  }
+]
