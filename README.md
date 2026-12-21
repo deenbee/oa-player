@@ -80,7 +80,17 @@ Built for those who appreciate both exceptional sound quality and modern aesthet
 - **Audius Integration**: Discover, search, and stream music from Audius.
 - **Web Radios**: 		   Built-in support for online radio stations. Add your own custom streams via URL (M3U, PLS).
 
-### 🆕 New in Version 1.5.0
+### 🆕 New in Version 1.6.0
+- **Four new OA 3D scenes**: Crystal, Vinyl Arena, Synthwave and City, next to the Default one. Pick them from the model list in the visualizer.
+- **3D OA logo on the floor**: Turn it on in the visualizer settings. It works with every scene, can pulse with the bass, and has size and opacity controls.
+
+| Crystal | Vinyl Arena |
+|:---:|:---:|
+| ![Crystal](screenshots/3d-crystal.png) | ![Vinyl Arena](screenshots/3d-vinyl-arena.png) |
+| **Synthwave** | **City** |
+| ![Synthwave](screenshots/3d-synthwave.png) | ![City](screenshots/3d-city.png) |
+
+### Version 1.5.0
 - **External Playlist Window**: Open the playlist in a separate, resizable window. Playlist tabs, names, tracks, playback state, and shuffle/repeat settings stay synchronized with the main player.
 - **OA 3D Visualizer**: View audio-reactive 3D models and frequency bars in a separate window. Customize the scene, colors, camera, and animation, or switch to fullscreen.
 

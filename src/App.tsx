@@ -119,7 +119,7 @@ declare global {
 
 const isWindows = typeof window !== 'undefined' && window.navigator.userAgent.toLowerCase().includes('win');
 const INITIAL_TRACKS: Track[] = []
-const APP_VERSION = '1.5.1'
+const APP_VERSION = '1.6.0'
 const GENRES = ['Rock', 'Pop', 'Electronic', 'Jazz', 'Classical', 'Hip-Hop', 'Metal', 'Blues', 'Country', 'Reggae', 'Chillout', 'Acoustic'];
 const DEFAULT_NATURAL_DYNAMICS_CROSSOVERS = [60, 250, 1000, 4000, 8000];
 const DEFAULT_NATURAL_DYNAMICS_INTENSITIES = new Array(6).fill(0);

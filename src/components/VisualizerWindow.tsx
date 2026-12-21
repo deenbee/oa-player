@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Box, Maximize2, Minimize2, X, RefreshCw, Layers, Volume2, Sparkles, Settings } from 'lucide-react';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { translations } from '../translations';
+import { OaFloorLogo } from './OaFloorLogo';
 
 // ── Blender Frequency Bands Mapping ──────────────────────────────────────────
 const BANDS = [
@@ -39,6 +40,10 @@ interface VisualizerProps {
   bandMultiplier: number;
   wallBrightness: number;
   wallRoughness: number;
+  showLogo: boolean;
+  logoSize: number;
+  logoOpacity: number;
+  logoPulse: boolean;
 }
 
 type OrbitRotationMode = 'off' | 'clockwise' | 'counterclockwise' | 'random';
@@ -226,6 +231,28 @@ const BLINK_ENABLED_STORAGE_KEY = 'visualizerBlinkEnabled';
 const BLINK_SEQUENCE_STORAGE_KEY = 'visualizerBlinkSequence';
 const DEFAULT_EMISSION = 2;
 
+// ── Logo OA en el suelo ──────────────────────────────────────────────────────
+const LOGO_ENABLED_STORAGE_KEY = 'visualizerLogoEnabled';
+const LOGO_SIZE_STORAGE_KEY = 'visualizerLogoSize';
+const LOGO_OPACITY_STORAGE_KEY = 'visualizerLogoOpacity';
+const LOGO_PULSE_STORAGE_KEY = 'visualizerLogoPulse';
+
+const readStoredNumber = (key: string, min: number, max: number, fallback: number) => {
+  try {
+    const raw = localStorage.getItem(key);
+    const saved = Number(raw);
+    if (raw !== null && Number.isFinite(saved) && saved >= min && saved <= max) return saved;
+  } catch { /* noop */ }
+  return fallback;
+};
+const readStoredBoolean = (key: string, fallback: boolean) => {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === 'true' || saved === 'false') return saved === 'true';
+  } catch { /* noop */ }
+  return fallback;
+};
+
 const isHexColor = (value: unknown): value is string =>
   typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 
@@ -250,7 +277,7 @@ const getExpandedBandFrequency = (audioBandIndex: number, audioBandCount: number
 };
 
 // ── 3D Scene Model Renderer ──────────────────────────────────────────────────
-function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wallColor, responseSpeed, heightRange, bandMultiplier, wallBrightness, wallRoughness, barMode, barSingle, barCustom, barEmission, emissionSensitivity, blinkEnabled, blinkSequence, barStyle, barRadius }: VisualizerProps) {
+function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wallColor, responseSpeed, heightRange, bandMultiplier, wallBrightness, wallRoughness, barMode, barSingle, barCustom, barEmission, emissionSensitivity, blinkEnabled, blinkSequence, barStyle, barRadius, showLogo, logoSize, logoOpacity, logoPulse }: VisualizerProps) {
   const groupRef = useRef<THREE.Group>(null);
   const gltf = useGLTF(modelUrl) as any;
   const { nodes, materials, scene, animations } = gltf;
@@ -326,6 +353,12 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
         const mesh = barStyle === 'cylinder' && cylGeometry
           ? new THREE.Mesh(cylGeometry, (source as THREE.Mesh).material)
           : (source as THREE.Mesh).clone();
+        // Modelos con textura por altura (extras.tileUV): cada barra necesita
+        // sus propias UV para repetir la textura en vez de estirarla.
+        if (source.userData.tileUV) {
+          mesh.geometry = mesh.geometry.clone();
+          mesh.userData.tileBaseV = Array.from(mesh.geometry.getAttribute('uv').array).filter((_, i) => i % 2 === 1);
+        }
         mesh.name = `${band.nodeName}_copy_${copyIndex}_${barStyle}`;
         mesh.position.copy(source.position);
         // Escalamos la disposición completa para que cada copia conserve el
@@ -334,6 +367,15 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
         mesh.position.x = modelCenterX
           + (source.position.x - modelCenterX) * copies
           + (copyIndex - (copies - 1) / 2) * spacing;
+        // Modelos circulares (extras.layout): las copias se reparten en ángulo.
+        if (source.userData.layout === 'radial') {
+          const radius = Math.hypot(source.position.x, source.position.z);
+          const angle = Math.atan2(source.position.x, source.position.z)
+            + ((copyIndex - (copies - 1) / 2) * Math.PI * 2) / audioBandCount;
+          mesh.position.x = Math.sin(angle) * radius;
+          mesh.position.z = Math.cos(angle) * radius;
+          mesh.rotation.y = angle;
+        }
         instances.push({
           key: `${band.nodeName}_${copyIndex}_${barStyle}`,
           hz: getExpandedBandFrequency(audioBandIndex, audioBandCount),
@@ -346,6 +388,12 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
 
     return instances;
   }, [hasBandNodes, nodes, bandMultiplier, barStyle, barRadius, cylGeometry]);
+
+  useEffect(() => () => {
+    bandInstances.forEach(({ mesh }) => {
+      if (mesh.userData.tileBaseV) mesh.geometry.dispose();
+    });
+  }, [bandInstances]);
 
   // Al cambiar de modelo, invalidar la caché de bases y remedir el techo del piso
   useEffect(() => {
@@ -514,6 +562,12 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
         mesh.scale.z = base.sz;
         mesh.scale.y = nextY;
         mesh.position.y = base.bottomY - base.minY * nextY + BAR_LIFT;
+        const tileBaseV = mesh.userData.tileBaseV as number[] | undefined;
+        if (tileBaseV) {
+          const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
+          tileBaseV.forEach((v, i) => uv.setY(i, v * nextY));
+          uv.needsUpdate = true;
+        }
 
         // ── Parpadeo bipolar rítmico ──
         // Switch apagado → 2 fijo (look Blender default).
@@ -542,6 +596,13 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
           try { bandMat.emissiveIntensity = nextEmission; } catch { /* noop */ }
         }
       });
+      // Piezas giratorias del modelo (extras.spin, en rad/s)
+      if (isPlaying) {
+        floorNodes.forEach((name) => {
+          const spin = nodes[name].userData?.spin;
+          if (spin) nodes[name].rotation.y += spin * dt;
+        });
+      }
     } else if (groupRef.current) {
       // Generic model fallback: react to bass and average volume
       const bassIntensity = isPlaying ? (dataArray.current[2] || 0) / 255 : 0;
@@ -567,6 +628,16 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
         </>
       ) : (
         <primitive object={scene} />
+      )}
+      {showLogo && (
+        <OaFloorLogo
+          analyserNode={analyserNode}
+          isPlaying={isPlaying}
+          anchor={nodes?.Logo_Anchor?.position ?? null}
+          size={logoSize}
+          opacity={logoOpacity}
+          pulse={logoPulse}
+        />
       )}
     </group>
   );
@@ -739,6 +810,11 @@ export default function VisualizerWindow() {
     } catch { /* noop */ }
     return 4;
   });
+  // Logo OA en el suelo (persistido)
+  const [showLogo, setShowLogo] = useState(() => readStoredBoolean(LOGO_ENABLED_STORAGE_KEY, false));
+  const [logoSize, setLogoSize] = useState(() => readStoredNumber(LOGO_SIZE_STORAGE_KEY, 0.5, 1.5, 1));
+  const [logoOpacity, setLogoOpacity] = useState(() => readStoredNumber(LOGO_OPACITY_STORAGE_KEY, 0.1, 1, 1));
+  const [logoPulse, setLogoPulse] = useState(() => readStoredBoolean(LOGO_PULSE_STORAGE_KEY, true));
   const [emissionSensitivity, setEmissionSensitivity] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(EMISSION_SENSITIVITY_STORAGE_KEY));
@@ -820,6 +896,15 @@ export default function VisualizerWindow() {
   useEffect(() => {
     try { localStorage.setItem(PAN_RANGE_STORAGE_KEY, String(panRange)); } catch { /* noop */ }
   }, [panRange]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOGO_ENABLED_STORAGE_KEY, String(showLogo));
+      localStorage.setItem(LOGO_SIZE_STORAGE_KEY, String(logoSize));
+      localStorage.setItem(LOGO_OPACITY_STORAGE_KEY, String(logoOpacity));
+      localStorage.setItem(LOGO_PULSE_STORAGE_KEY, String(logoPulse));
+    } catch { /* noop */ }
+  }, [showLogo, logoSize, logoOpacity, logoPulse]);
 
   const handleCameraChange = useCallback((camera: CameraState) => {
     try { localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(camera)); } catch { /* noop */ }
@@ -1364,6 +1449,10 @@ export default function VisualizerWindow() {
                 blinkSequence={blinkSequence}
                 barStyle={barStyle}
                 barRadius={barRadius}
+                showLogo={showLogo}
+                logoSize={logoSize}
+                logoOpacity={logoOpacity}
+                logoPulse={logoPulse}
               />
             </Suspense>
 
@@ -1440,6 +1529,34 @@ export default function VisualizerWindow() {
                       style={{ width: '100%', accentColor }}
                     />
                     <div style={{ fontSize: '10px', opacity: 0.55, marginTop: '8px' }}>{t('visualizerWallSmoothnessHint')}</div>
+                  </div>
+
+                  {/* ── Logo OA en el suelo ── */}
+                  <div style={{ gridColumn: '1 / -1', padding: '16px', borderRadius: '10px', background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 24px', fontSize: '11px', fontWeight: 700 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={showLogo} onChange={(e) => setShowLogo(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                        {t('visualizerLogo')}
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: showLogo ? 'pointer' : 'default', opacity: showLogo ? 1 : 0.35 }}>
+                        <input type="checkbox" checked={logoPulse} disabled={!showLogo} onChange={(e) => setLogoPulse(e.target.checked)} style={{ accentColor }} />
+                        {t('visualizerLogoPulse')}
+                      </label>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginTop: '14px', opacity: showLogo ? 1 : 0.35 }}>
+                      {([
+                        ['visualizerLogoSize', logoSize, setLogoSize, 0.5, 1.5],
+                        ['visualizerLogoOpacity', logoOpacity, setLogoOpacity, 0.1, 1],
+                      ] as const).map(([key, value, setValue, min, max]) => (
+                        <label key={key} style={{ display: 'block', fontSize: '11px', fontWeight: 700 }}>
+                          <span style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                            <span>{t(key)}</span>
+                            <span style={{ color: accentColor }}>{value.toFixed(2)}</span>
+                          </span>
+                          <input type="range" min={min} max={max} step="0.05" value={value} disabled={!showLogo} onChange={(e) => setValue(Number(e.target.value))} style={{ width: '100%', accentColor }} />
+                        </label>
+                      ))}
+                    </div>
                   </div>
 
                   {/* ── Colores de barras (setup independiente de piso/paredes) ── */}

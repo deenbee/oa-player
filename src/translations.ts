@@ -1,6 +1,7 @@
 
 export const translations: Record<string, any> = {
   en: {
+    visualizerLogo: "Show OA logo on the floor", visualizerLogoPulse: "Pulse with the bass", visualizerLogoSize: "Logo size", visualizerLogoOpacity: "Logo opacity",
     visualizer3D: "OA 3D",
     visualizerReady: "READY",
     visualizerAudioSync: "AUDIO SYNC",
@@ -511,6 +512,7 @@ export const translations: Record<string, any> = {
     showTrackArtist: "Show second info line per track"
   },
   es: {
+    visualizerLogo: "Mostrar logo OA en el suelo", visualizerLogoPulse: "Pulsar con los graves", visualizerLogoSize: "Tamaño del logo", visualizerLogoOpacity: "Opacidad del logo",
     visualizer3D: "OA 3D",
     visualizerReady: "LISTO",
     visualizerAudioSync: "SINCRONÍA DE AUDIO",
@@ -1021,6 +1023,7 @@ export const translations: Record<string, any> = {
     showTrackArtist: "Mostrar 2ª línea de info por pista"
   },
   pt: {
+    visualizerLogo: "Mostrar logo OA no piso", visualizerLogoPulse: "Pulsar com os graves", visualizerLogoSize: "Tamanho do logo", visualizerLogoOpacity: "Opacidade do logo",
     visualizer3D: "OA 3D",
     visualizerSettings: "Configurações do visualizador", visualizerBack: "Voltar ao visualizador", visualizerSettingsHint: "Configure o material compartilhado do piso e das paredes.",
     visualizerWallBrightness: "Brilho do piso e paredes", visualizerWallBrightnessHint: "Aumenta a luz emitida pelo material.", visualizerWallSmoothness: "Suavidade do piso e paredes", visualizerWallSmoothnessHint: "Valores menores deixam a superfície mais lisa e brilhante.", visualizerRotationSpeed: "Velocidade de rotação", visualizerRotationOff: "Desligado", visualizerClockwise: "Sentido horário", visualizerCounterclockwise: "Sentido anti-horário", visualizerRandomRotation: "Aleatória (30 s)",
@@ -1454,6 +1457,7 @@ export const translations: Record<string, any> = {
     showTrackArtist: "Mostrar 2ª línea de info por pista"
   },
   fr: {
+    visualizerLogo: "Afficher le logo OA au sol", visualizerLogoPulse: "Pulser avec les basses", visualizerLogoSize: "Taille du logo", visualizerLogoOpacity: "Opacité du logo",
     visualizer3D: "OA 3D",
     visualizerSettings: "Réglages du visualiseur", visualizerBack: "Retour au visualiseur", visualizerSettingsHint: "Configurez le matériau partagé du sol et des murs.",
     visualizerWallBrightness: "Luminosité du sol et des murs", visualizerWallBrightnessHint: "Augmente la lumière émise par le matériau.", visualizerWallSmoothness: "Lissage du sol et des murs", visualizerWallSmoothnessHint: "Les valeurs faibles rendent la surface plus lisse et brillante.", visualizerRotationSpeed: "Vitesse de rotation", visualizerRotationOff: "Désactivé", visualizerClockwise: "Sens horaire", visualizerCounterclockwise: "Sens antihoraire", visualizerRandomRotation: "Aléatoire (30 s)",
@@ -1877,6 +1881,7 @@ export const translations: Record<string, any> = {
     showTrackArtist: "Afficher 2e ligne d'info par piste"
   },
   it: {
+    visualizerLogo: "Mostra il logo OA sul pavimento", visualizerLogoPulse: "Pulsa con i bassi", visualizerLogoSize: "Dimensione del logo", visualizerLogoOpacity: "Opacità del logo",
     visualizer3D: "OA 3D",
     visualizerSettings: "Impostazioni visualizzatore", visualizerBack: "Torna al visualizzatore", visualizerSettingsHint: "Configura il materiale condiviso di pavimento e pareti.",
     visualizerWallBrightness: "Luminosità di pavimento e pareti", visualizerWallBrightnessHint: "Aumenta la luce emessa dal materiale.", visualizerWallSmoothness: "Levigatezza di pavimento e pareti", visualizerWallSmoothnessHint: "Valori bassi rendono la superficie più liscia e lucida.", visualizerRotationSpeed: "Velocità di rotazione", visualizerRotationOff: "Spenta", visualizerClockwise: "Senso orario", visualizerCounterclockwise: "Senso antiorario", visualizerRandomRotation: "Casuale (30 s)",
@@ -2292,6 +2297,7 @@ export const translations: Record<string, any> = {
     showTrackArtist: "Mostra 2ª riga info per traccia"
   },
   de: {
+    visualizerLogo: "OA-Logo auf dem Boden anzeigen", visualizerLogoPulse: "Mit dem Bass pulsieren", visualizerLogoSize: "Logogröße", visualizerLogoOpacity: "Logo-Deckkraft",
     visualizer3D: "OA 3D",
     visualizerSettings: "Visualisierer-Einstellungen", visualizerBack: "Zurück zum Visualisierer", visualizerSettingsHint: "Gemeinsames Boden- und Wandmaterial konfigurieren.",
     visualizerWallBrightness: "Helligkeit von Boden und Wänden", visualizerWallBrightnessHint: "Erhöht das vom Material ausgestrahlte Licht.", visualizerWallSmoothness: "Glätte von Boden und Wänden", visualizerWallSmoothnessHint: "Niedrige Werte machen die Oberfläche glatter und glänzender.", visualizerRotationSpeed: "Rotationsgeschwindigkeit", visualizerRotationOff: "Aus", visualizerClockwise: "Im Uhrzeigersinn", visualizerCounterclockwise: "Gegen den Uhrzeigersinn", visualizerRandomRotation: "Zufällig (30 s)",
@@ -2709,6 +2715,7 @@ export const translations: Record<string, any> = {
     showTrackArtist: "2. Infozeile pro Titel anzeigen"
   },
   ru: {
+    visualizerLogo: "Показать логотип OA на полу", visualizerLogoPulse: "Пульсация в такт басам", visualizerLogoSize: "Размер логотипа", visualizerLogoOpacity: "Непрозрачность логотипа",
     visualizer3D: "OA 3D",
     visualizerSettings: "Настройки визуализатора", visualizerBack: "Назад к визуализатору", visualizerSettingsHint: "Настройте общий материал пола и стен.",
     visualizerWallBrightness: "Яркость пола и стен", visualizerWallBrightnessHint: "Увеличивает излучаемый материалом свет.", visualizerWallSmoothness: "Гладкость пола и стен", visualizerWallSmoothnessHint: "Меньшие значения делают поверхность более гладкой и блестящей.", visualizerRotationSpeed: "Скорость вращения", visualizerRotationOff: "Выкл", visualizerClockwise: "По часовой стрелке", visualizerCounterclockwise: "Против часовой стрелки", visualizerRandomRotation: "Случайно (30 с)",
