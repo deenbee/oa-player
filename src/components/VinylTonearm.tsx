@@ -68,7 +68,8 @@ function buildArm(design: ArmDesign, length: number): { still: ArmParts; moving:
   const ring = (radius: number, y: number) => new THREE.TorusGeometry(radius, 0.018, 10, 64).rotateX(Math.PI / 2).translate(0, y, 0);
   const tube = (points: Array<[number, number, number]>, radius: number) =>
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 48, radius, 14);
-  const finger = new THREE.CylinderGeometry(0.018, 0.018, 0.26, 10).rotateX(Math.PI / 2).translate(length - 0.2, 0.52, 0.27);
+  // La uña va por fuera, del lado contrario al centro del disco.
+  const finger = new THREE.CylinderGeometry(0.018, 0.018, 0.26, 10).rotateX(Math.PI / 2).translate(length - 0.2, 0.52, -0.27);
   const shell = (w: number, d: number) => new THREE.BoxGeometry(w, 0.05, d).translate(length - 0.28, 0.505, 0);
   const base = post(0.46, 0.5, 0.12, 0.06);
   const merge = (groups: Partial<Record<keyof ArmParts, THREE.BufferGeometry[]>>) => Object.fromEntries(

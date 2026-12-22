@@ -7,7 +7,7 @@ import { Box, Maximize2, Minimize2, X, RefreshCw, Layers, Volume2, Sparkles, Set
 import { useThemeSync } from '../hooks/useThemeSync';
 import { translations } from '../translations';
 import { OaFloorLogo } from './OaFloorLogo';
-import { VinylTrackLabel } from './VinylTrackLabel';
+import { LABEL_DEFAULT_BORDER, LABEL_DEFAULT_COLOR, VinylTrackLabel } from './VinylTrackLabel';
 import { CityTraffic } from './CityTraffic';
 import { ARM_DESIGNS, VinylTonearm, type ArmDesign } from './VinylTonearm';
 import { DeckEqualizer, EQUALIZER_HEIGHT } from './DeckEqualizer';
@@ -71,6 +71,9 @@ interface VisualizerProps {
   eqBandLevels: React.MutableRefObject<number[]>;
   /** Color de la correa de la bandeja con correa a la vista. */
   beltColor: string;
+  /** Fondo y borde de la etiqueta del disco. */
+  labelColor: string;
+  labelBorder: string;
   /** Velocidad del disco, o etiqueta quieta para leerla. */
   discMode: DiscMode;
   discWobble: number;
@@ -305,6 +308,8 @@ const DECK_ENABLED_STORAGE_KEY = 'visualizerDeckEnabled';
 const DECK_EQ_LEDS_STORAGE_KEY = 'visualizerDeckEqLeds';
 const DECK_EQ_LED_COLOR_STORAGE_KEY = 'visualizerDeckEqLedColor';
 const BELT_COLOR_STORAGE_KEY = 'visualizerBeltColor';
+const LABEL_COLOR_STORAGE_KEY = 'visualizerLabelColor';
+const LABEL_BORDER_STORAGE_KEY = 'visualizerLabelBorder';
 const DISC_MODE_STORAGE_KEY = 'visualizerDiscMode';
 const DISC_MODES = ['33', '45', 'fixed'] as const;
 type DiscMode = typeof DISC_MODES[number];
@@ -413,7 +418,7 @@ const getExpandedBandFrequency = (audioBandIndex: number, audioBandCount: number
 };
 
 // ── 3D Scene Model Renderer ──────────────────────────────────────────────────
-function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wallColor, responseSpeed, heightRange, bandMultiplier, wallBrightness, wallRoughness, barMode, barSingle, barCustom, barEmission, emissionSensitivity, blinkEnabled, blinkSequence, barStyle, barRadius, showLogo, logoSize, logoOpacity, logoPulse, logoColor, logoRhythm, logoBeam, showTraffic, isChristmas, showTonearm, armDesign, deck, showDeckEq, deckEqLedColor, eqBandLevels, beltColor, discMode, discWobble, showSpeakers, speakerDesign, speakerFinish, speakerColor, speakerSensitivity, wallCover, trackCover, showWallText, wallTextFont, wallTextSize, skirting, cartridge, vinylActive, trackProgress, trackTitle, trackArtist }: VisualizerProps) {
+function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wallColor, responseSpeed, heightRange, bandMultiplier, wallBrightness, wallRoughness, barMode, barSingle, barCustom, barEmission, emissionSensitivity, blinkEnabled, blinkSequence, barStyle, barRadius, showLogo, logoSize, logoOpacity, logoPulse, logoColor, logoRhythm, logoBeam, showTraffic, isChristmas, showTonearm, armDesign, deck, showDeckEq, deckEqLedColor, eqBandLevels, beltColor, labelColor, labelBorder, discMode, discWobble, showSpeakers, speakerDesign, speakerFinish, speakerColor, speakerSensitivity, wallCover, trackCover, showWallText, wallTextFont, wallTextSize, skirting, cartridge, vinylActive, trackProgress, trackTitle, trackArtist }: VisualizerProps) {
   const maxAnisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy());
   const groupRef = useRef<THREE.Group>(null);
   const discWarp = useMemo(() => new DiscWarp(), []);
@@ -826,6 +831,8 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
                 title={trackTitle}
                 artist={trackArtist}
                 cover={trackCover}
+                color={labelColor}
+                borderColor={labelBorder}
                 fixed={discMode === 'fixed'}
               />
             </group>
@@ -1133,6 +1140,8 @@ export default function VisualizerWindow() {
   const [deckEqLedColor, setDeckEqLedColor] = useState(() => readStoredColor(DECK_EQ_LED_COLOR_STORAGE_KEY, '#ff2a1a'));
   const eqBandLevels = useRef<number[]>([]);
   const [beltColor, setBeltColor] = useState(() => readStoredColor(BELT_COLOR_STORAGE_KEY, BELT_DEFAULT_COLOR));
+  const [labelColor, setLabelColor] = useState(() => readStoredColor(LABEL_COLOR_STORAGE_KEY, LABEL_DEFAULT_COLOR));
+  const [labelBorder, setLabelBorder] = useState(() => readStoredColor(LABEL_BORDER_STORAGE_KEY, LABEL_DEFAULT_BORDER));
   const [discMode, setDiscMode] = useState(() => readStoredOption(DISC_MODE_STORAGE_KEY, DISC_MODES, '33'));
   const [showDeckEq, setShowDeckEq] = useState(() => readStoredBoolean(DECK_EQ_STORAGE_KEY, false));
   const [deckDesign, setDeckDesign] = useState(() => readStoredOption(DECK_DESIGN_STORAGE_KEY, DECK_DESIGNS, 'dj'));
@@ -1278,12 +1287,14 @@ export default function VisualizerWindow() {
       localStorage.setItem(DECK_EQ_STORAGE_KEY, String(showDeckEq));
       localStorage.setItem(DISC_MODE_STORAGE_KEY, discMode);
       localStorage.setItem(BELT_COLOR_STORAGE_KEY, beltColor);
+      localStorage.setItem(LABEL_COLOR_STORAGE_KEY, labelColor);
+      localStorage.setItem(LABEL_BORDER_STORAGE_KEY, labelBorder);
       localStorage.setItem(DECK_EQ_LEDS_STORAGE_KEY, String(showDeckEqLeds));
       localStorage.setItem(DECK_EQ_LED_COLOR_STORAGE_KEY, deckEqLedColor);
       localStorage.setItem(WOBBLE_ENABLED_STORAGE_KEY, String(wobbleEnabled));
       localStorage.setItem(WOBBLE_AMOUNT_STORAGE_KEY, String(wobbleAmount));
     } catch { /* noop */ }
-  }, [showTraffic, showTonearm, armDesign, showDeck, deckDesign, showDeckEq, showDeckEqLeds, deckEqLedColor, beltColor, discMode, wobbleEnabled, wobbleAmount]);
+  }, [showTraffic, showTonearm, armDesign, showDeck, deckDesign, showDeckEq, showDeckEqLeds, deckEqLedColor, beltColor, labelColor, labelBorder, discMode, wobbleEnabled, wobbleAmount]);
 
   const handleCameraChange = useCallback((camera: CameraState) => {
     try { localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(camera)); } catch { /* noop */ }
@@ -1854,6 +1865,8 @@ export default function VisualizerWindow() {
                 deckEqLedColor={showDeckEqLeds ? deckEqLedColor : null}
                 eqBandLevels={eqBandLevels}
                 beltColor={beltColor}
+                labelColor={labelColor}
+                labelBorder={labelBorder}
                 discMode={discMode}
                 discWobble={wobbleEnabled ? wobbleAmount : 0}
                 showSpeakers={showSpeakers}
@@ -2054,6 +2067,23 @@ export default function VisualizerWindow() {
                     </div>
                     <div style={{ fontSize: '11px', fontWeight: 700 }}>{t('visualizerDiscMode')}</div>
                     <OptionButtons options={DISC_MODES} value={discMode} onChange={setDiscMode} enabled accentColor={accentColor} label={(option) => (option === 'fixed' ? t('discFixedLabel') : `${option} rpm`)} />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 24px', margin: '0 0 16px 21px' }}>
+                      {([
+                        ['visualizerLabelColor', labelColor, setLabelColor],
+                        ['visualizerLabelBorder', labelBorder, setLabelBorder],
+                      ] as const).map(([key, value, setValue]) => (
+                        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}>
+                          <input
+                            type="color"
+                            value={value}
+                            onChange={(e) => setValue(e.target.value)}
+                            style={{ width: '32px', height: '22px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                          />
+                          {t(key)}
+                          <span style={{ opacity: 0.6, fontFamily: 'monospace' }}>{value.toUpperCase()}</span>
+                        </label>
+                      ))}
+                    </div>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}>
                       <input type="checkbox" checked={wobbleEnabled} onChange={(e) => setWobbleEnabled(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
                       {t('visualizerWobble')}

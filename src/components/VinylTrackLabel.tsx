@@ -1,7 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import logoUrl from '../assets/OA_logo.png';
+
+export const LABEL_DEFAULT_COLOR = '#f6e7cd';
+export const LABEL_DEFAULT_BORDER = '#e8590c';
 
 interface VinylTrackLabelProps {
   position: THREE.Vector3;
@@ -12,6 +15,9 @@ interface VinylTrackLabelProps {
   cover: string | null;
   /** Quieta y de cara a la cámara: las letras compensan el escorzo. */
   fixed: boolean;
+  /** Fondo y borde de la etiqueta. */
+  color: string;
+  borderColor: string;
 }
 
 // Alto extra de las letras cuando la etiqueta no gira y se ve siempre en ángulo.
@@ -45,7 +51,20 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   });
 }
 
-function drawLabel(canvas: HTMLCanvasElement, picture: HTMLImageElement | null, title: string, artist: string, stretch: number) {
+const luminance = (color: string) => {
+  const { r, g, b } = new THREE.Color(color);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+/** Primer color que se lee bien sobre el fondo; si no hay, el de más contraste. */
+const readable = (background: string, options: string[]) =>
+  options.find((option) => contrast(option, background) >= 4)
+  ?? options.reduce((best, option) => (contrast(option, background) > contrast(best, background) ? option : best));
+
+function drawLabel(canvas: HTMLCanvasElement, picture: HTMLImageElement | null, title: string, artist: string, stretch: number, color: string, borderColor: string) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const c = SIZE / 2;
@@ -56,9 +75,9 @@ function drawLabel(canvas: HTMLCanvasElement, picture: HTMLImageElement | null, 
     ctx.fill();
   };
   ctx.clearRect(0, 0, SIZE, SIZE);
-  disc(c, '#e8590c');
+  disc(c, borderColor);
   disc(c - 26, '#1c1008');
-  disc(c - 34, '#f6e7cd');
+  disc(c - 34, color);
 
   if (picture) {
     const side = 340;
@@ -95,14 +114,16 @@ function drawLabel(canvas: HTMLCanvasElement, picture: HTMLImageElement | null, 
   ctx.font = `800 92px ${FONT}`;
   const short = ctx.measureText(title).width <= 860;
   if (!short) ctx.font = `800 70px ${FONT}`;
-  write(wrapText(ctx, title, 860, short ? 1 : 2), short ? 640 : 606, 104, '#1c1008');
+  write(wrapText(ctx, title, 860, short ? 1 : 2), short ? 640 : 606, 104, readable(color, ['#1c1008', '#fff6e8']));
   ctx.font = `700 62px ${FONT}`;
-  write(wrapText(ctx, artist, 660, 1), 812, 0, '#c2410c');
+  write(wrapText(ctx, artist, 660, 1), 812, 0, readable(color, ['#c2410c', '#ffb27a', '#1c1008', '#fff6e8']));
 }
 
 /** Etiqueta central del vinilo: portada (o logo de OA Player), título y artista en curso. */
-export function VinylTrackLabel({ position, radius, title, artist, cover, fixed }: VinylTrackLabelProps) {
+export function VinylTrackLabel({ position, radius, title, artist, cover, fixed, color, borderColor }: VinylTrackLabelProps) {
   const maxAnisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy());
+
+  const [picture, setPicture] = useState<HTMLImageElement | null>(null);
 
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -117,24 +138,25 @@ export function VinylTrackLabel({ position, radius, title, artist, cover, fixed 
 
   useEffect(() => {
     let active = true;
-    const paint = (picture: HTMLImageElement | null) => {
-      if (!active) return;
-      drawLabel(texture.image as HTMLCanvasElement, picture, title, artist, fixed ? FIXED_STRETCH : 1);
-      texture.needsUpdate = true;
-    };
+    const show = (image: HTMLImageElement | null) => { if (active) setPicture(image); };
     // Si la portada no carga, se pasa al logo; y si tampoco, queda solo el texto.
     const load = (src: string, onError: () => void) => {
       const image = new Image();
       if (/^https?:/i.test(src)) image.crossOrigin = 'anonymous';
-      image.onload = () => paint(image);
+      image.onload = () => show(image);
       image.onerror = onError;
       image.src = src;
     };
-    const loadLogo = () => load(logoUrl, () => paint(null));
+    const loadLogo = () => load(logoUrl, () => show(null));
     if (cover) load(cover, loadLogo);
     else loadLogo();
     return () => { active = false; };
-  }, [texture, title, artist, cover, fixed]);
+  }, [cover]);
+
+  useEffect(() => {
+    drawLabel(texture.image as HTMLCanvasElement, picture, title, artist, fixed ? FIXED_STRETCH : 1, color, borderColor);
+    texture.needsUpdate = true;
+  }, [texture, picture, title, artist, fixed, color, borderColor]);
 
   return (
     <mesh position={position} rotation={[-Math.PI / 2, 0, 0]}>
