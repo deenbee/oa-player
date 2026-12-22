@@ -14,7 +14,7 @@ export function usePlayer() {
   const [vinylNoise, setVinylNoise] = useState(() => parseFloat(localStorage.getItem('vinylNoiseVol') || '0.3'));
   const [vinylCrackle, setVinylCrackle] = useState(() => parseFloat(localStorage.getItem('vinylCrackleVol') || '0.2'));
   const [vinylClicks, setVinylClicks] = useState(() => parseFloat(localStorage.getItem('vinylClicksVol') || '0.15'));
-  const [vinylPitch, setVinylPitch] = useState(() => parseFloat(localStorage.getItem('vinylClicksPitch') || '60'));
+  const [vinylPitch, setVinylPitch] = useState(() => parseFloat(localStorage.getItem('vinylClicksPitch') || '150'));
 
   useEffect(() => {
     player.setVolume(volume);

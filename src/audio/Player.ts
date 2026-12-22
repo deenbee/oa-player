@@ -186,6 +186,7 @@ export class AudioPlayer {
   private vinylFXEngine: VinylFXEngine | null = null;
   private vinylNoiseVol: number = parseFloat(localStorage.getItem('vinylNoiseVol') || '0.3');
   private vinylCrackleVol: number = parseFloat(localStorage.getItem('vinylCrackleVol') || '0.2');
+  private vinylClicksPitch: number = parseFloat(localStorage.getItem('vinylClicksPitch') || '150');
   private vinylClicksVol: number = parseFloat(localStorage.getItem('vinylClicksVol') || '0.15');
   private vinylWowRate: number = parseFloat(localStorage.getItem('vinylWowRate') || '0.55');
   private vinylWowDepth: number = parseFloat(localStorage.getItem('vinylWowDepth') || '20');
@@ -208,6 +209,31 @@ export class AudioPlayer {
 
   public get currentUrl(): string | null {
     return this.currentTrack;
+  }
+
+  // Analizador fino para las luces del ecualizador 3D: el normal junta los graves.
+  private eqMeter: AnalyserNode | null = null;
+  private eqMeterData = new Float32Array(0);
+
+  /** Fuerza de la música en cada banda del ecualizador, de 0 a 1. */
+  public getEqBandLevels(): number[] {
+    const meter = this.eqMeter;
+    const frequencies = EQ_FREQUENCIES[this.eqMode];
+    if (!meter || meter.context !== Howler.ctx) return frequencies.map(() => 0);
+    if (this.eqMeterData.length !== meter.frequencyBinCount) this.eqMeterData = new Float32Array(meter.frequencyBinCount);
+    const data = this.eqMeterData;
+    meter.getFloatFrequencyData(data);
+    const binHz = meter.context.sampleRate / meter.fftSize;
+    const reach = Math.sqrt(frequencies[1] / frequencies[0]);
+    return frequencies.map((frequency) => {
+      const from = Math.max(1, Math.round(frequency / reach / binHz));
+      const to = Math.min(data.length - 1, Math.max(from, Math.round((frequency * reach) / binHz) - 1));
+      let peak = -Infinity;
+      for (let bin = from; bin <= to; bin += 1) peak = Math.max(peak, data[bin]);
+      // La música pierde fuerza hacia los agudos: 3 dB por octava los equilibran.
+      const level = (peak + 3 * Math.log2(frequency / 1000) + 65) / 45;
+      return Number.isFinite(level) ? Math.round(Math.min(1, Math.max(0, level)) * 100) / 100 : 0;
+    });
   }
 
   public getAnalyser(): AnalyserNode | null {
@@ -633,6 +659,7 @@ export class AudioPlayer {
 
   // --- NUEVO MÉTODO PARA CONTROLAR EL PITCH DESDE EL MAESTRO ---
   public setVinylClicksPitch(pitchValue: number) {
+    this.vinylClicksPitch = pitchValue;
     if (this.vinylFXEngine) {
       this.vinylFXEngine.setClicksPitch(pitchValue);
     }
@@ -968,6 +995,10 @@ export class AudioPlayer {
     });
 
     Howler.ctx = ctx;
+    // Al crear el primer sonido, Howler cierra el contexto y abre otro si no va a
+    // 44100 Hz (un arreglo para móviles antiguos). Aquí perdería la frecuencia y la
+    // latencia elegidas y cortaría la carga del efecto de vinilo.
+    (Howler as any)._mobileUnloaded = true;
 
     // Asegurar que Tone.js use el mismo contexto (si se utiliza en el futuro o está expuesto globalmente)
     if ((window as any).Tone) {
@@ -1299,6 +1330,7 @@ export class AudioPlayer {
           this.vinylFXEngine.setNoiseVolume(this.vinylNoiseVol);
           this.vinylFXEngine.setCrackleVolume(this.vinylCrackleVol);
           this.vinylFXEngine.setClicksVolume(this.vinylClicksVol);
+          this.vinylFXEngine.setClicksPitch(this.vinylClicksPitch);
           if (this.sound?.playing() && this.textureEffect === 'vinyl') {
             this.vinylFXEngine.start();
           }
@@ -1427,6 +1459,10 @@ export class AudioPlayer {
     this.preLimiterAnalyser.connect(this.limiter);
     if (analyser) {
       this.limiter.connect(analyser);
+      this.eqMeter = ctx.createAnalyser();
+      this.eqMeter.fftSize = ctx.sampleRate > 50000 ? 16384 : 8192;
+      this.eqMeter.smoothingTimeConstant = 0.5;
+      this.limiter.connect(this.eqMeter);
     }
 
     this.limiter.connect(this.makeupGain);

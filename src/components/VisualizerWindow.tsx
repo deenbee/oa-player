@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useMemo, useCallback, Suspense } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, useGLTF, useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,6 +7,17 @@ import { Box, Maximize2, Minimize2, X, RefreshCw, Layers, Volume2, Sparkles, Set
 import { useThemeSync } from '../hooks/useThemeSync';
 import { translations } from '../translations';
 import { OaFloorLogo } from './OaFloorLogo';
+import { VinylTrackLabel } from './VinylTrackLabel';
+import { CityTraffic } from './CityTraffic';
+import { ARM_DESIGNS, VinylTonearm, type ArmDesign } from './VinylTonearm';
+import { DeckEqualizer, EQUALIZER_HEIGHT } from './DeckEqualizer';
+import { BELT_DEFAULT_COLOR, DECK_DESIGNS, DECK_OFFSET_Z, DECK_SCALE, TurntableDeck, deckTop, type DeckDesign } from './TurntableDeck';
+import { DiscWarp } from './discWarp';
+import { CoverFrame } from './CoverFrame';
+import { WALL_FONTS, WALL_FONT_STYLES, WallTrackText, type WallFont } from './WallTrackText';
+import { SKIRTINGS, SKIRTING_DESIGNS, WoodSkirting, type SkirtingDesign } from './WoodSkirting';
+import { HifiSpeakers, SPEAKER_DESIGNS, SPEAKER_FINISHES, type SpeakerDesign, type SpeakerFinish } from './HifiSpeakers';
+import { ChristmasIcon, ChristmasScene, useChristmasSeason } from './ChristmasScene';
 
 // ── Blender Frequency Bands Mapping ──────────────────────────────────────────
 const BANDS = [
@@ -44,6 +55,44 @@ interface VisualizerProps {
   logoSize: number;
   logoOpacity: number;
   logoPulse: boolean;
+  logoColor: string | null;
+  logoRhythm: boolean;
+  logoBeam: { color: string; speed: number } | null;
+  showTraffic: boolean;
+  isChristmas: boolean;
+  showTonearm: boolean;
+  armDesign: ArmDesign;
+  /** Bandeja bajo el disco de Vinyl Arena, o null para verlo en el suelo. */
+  deck: DeckDesign | null;
+  /** Ecualizador bajo la bandeja. */
+  showDeckEq: boolean;
+  /** Color de las luces por banda del ecualizador, o null si están apagadas. */
+  deckEqLedColor: string | null;
+  eqBandLevels: React.MutableRefObject<number[]>;
+  /** Color de la correa de la bandeja con correa a la vista. */
+  beltColor: string;
+  /** Velocidad del disco, o etiqueta quieta para leerla. */
+  discMode: DiscMode;
+  discWobble: number;
+  showSpeakers: boolean;
+  speakerDesign: SpeakerDesign;
+  speakerFinish: SpeakerFinish;
+  speakerColor: string;
+  speakerSensitivity: number;
+  /** Portada para el cuadro de la pared; null si no hay o está desactivado. */
+  wallCover: string | null;
+  /** Portada en curso, para la etiqueta del vinilo. */
+  trackCover: string | null;
+  showWallText: boolean;
+  wallTextFont: WallFont;
+  wallTextSize: number;
+  /** Zócalo de madera elegido; null si está desactivado. */
+  skirting: SkirtingDesign | null;
+  cartridge: string;
+  vinylActive: boolean;
+  trackProgress: React.MutableRefObject<number>;
+  trackTitle: string;
+  trackArtist: string;
 }
 
 type OrbitRotationMode = 'off' | 'clockwise' | 'counterclockwise' | 'random';
@@ -62,6 +111,9 @@ interface SmoothOrbitControlsProps {
   initialCamera: CameraState | null;
   onCameraChange: (camera: CameraState) => void;
 }
+
+// Izquierdo rota; central y derecho arrastran la vista. El zoom va en la rueda.
+const MOUSE_BUTTONS = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
 
 function SmoothOrbitControls({ controlsRef, mode, randomDirection, rotationSpeed, initialCamera, onCameraChange, panRange }: SmoothOrbitControlsProps & { panRange: number }) {
   const orbitRef = useRef<any>(null);
@@ -112,6 +164,7 @@ function SmoothOrbitControls({ controlsRef, mode, randomDirection, rotationSpeed
   return (
     <OrbitControls
       ref={orbitRef}
+      mouseButtons={MOUSE_BUTTONS}
       enableDamping
       dampingFactor={0.06}
       autoRotate={mode !== 'off'}
@@ -236,6 +289,81 @@ const LOGO_ENABLED_STORAGE_KEY = 'visualizerLogoEnabled';
 const LOGO_SIZE_STORAGE_KEY = 'visualizerLogoSize';
 const LOGO_OPACITY_STORAGE_KEY = 'visualizerLogoOpacity';
 const LOGO_PULSE_STORAGE_KEY = 'visualizerLogoPulse';
+const LOGO_COLOR_ENABLED_STORAGE_KEY = 'visualizerLogoColorEnabled';
+const LOGO_COLOR_STORAGE_KEY = 'visualizerLogoColor';
+const LOGO_RHYTHM_STORAGE_KEY = 'visualizerLogoRhythm';
+const LOGO_BEAM_ENABLED_STORAGE_KEY = 'visualizerLogoBeamEnabled';
+const LOGO_BEAM_COLOR_STORAGE_KEY = 'visualizerLogoBeamColor';
+const LOGO_BEAM_SPEED_STORAGE_KEY = 'visualizerLogoBeamSpeed';
+// Vehículos con el artista en los modelos con carriles (City)
+const TRAFFIC_ENABLED_STORAGE_KEY = 'visualizerTrafficEnabled';
+// Brazo y cápsula sobre el disco (Vinyl Arena)
+const TONEARM_ENABLED_STORAGE_KEY = 'visualizerTonearmEnabled';
+const ARM_DESIGN_STORAGE_KEY = 'visualizerArmDesign';
+const DECK_ENABLED_STORAGE_KEY = 'visualizerDeckEnabled';
+// La ventana principal lee esta clave para saber si debe medir las bandas.
+const DECK_EQ_LEDS_STORAGE_KEY = 'visualizerDeckEqLeds';
+const DECK_EQ_LED_COLOR_STORAGE_KEY = 'visualizerDeckEqLedColor';
+const BELT_COLOR_STORAGE_KEY = 'visualizerBeltColor';
+const DISC_MODE_STORAGE_KEY = 'visualizerDiscMode';
+const DISC_MODES = ['33', '45', 'fixed'] as const;
+type DiscMode = typeof DISC_MODES[number];
+const discSpeedOf = (mode: DiscMode) => ((mode === '45' ? 45 : 100 / 3) * Math.PI * 2) / 60;
+const DECK_EQ_STORAGE_KEY = 'visualizerDeckEqEnabled';
+const DECK_DESIGN_STORAGE_KEY = 'visualizerDeckDesign';
+const ARM_DESIGN_KEYS = { curved: 'armCurved', straight: 'armStraight', wood: 'armWood' } as const;
+const DECK_DESIGN_KEYS = { dj: 'deckDj', wood: 'deckWood', classic: 'deckClassic', belt: 'deckBelt' } as const;
+// Piezas del modelo que van sobre la bandeja; los aros de neón son sólo del suelo.
+const DECK_NODES = ['Floor_Disc', 'Floor_Spindle', 'Floor_Strobe'];
+const DECK_LOGO_Z = -1.05;
+const isHiddenByDeck = (name: string, design: DeckDesign) =>
+  name === 'Floor_Rim' || (name === 'Floor_Strobe' && design !== 'dj');
+// Balanceo del disco (Vinyl Arena), en grados de inclinación
+const WOBBLE_ENABLED_STORAGE_KEY = 'visualizerDiscWobbleEnabled';
+const WOBBLE_AMOUNT_STORAGE_KEY = 'visualizerDiscWobbleAmount';
+const WOBBLE_MIN = 0.2;
+const WOBBLE_MAX = 3.5;
+const ORIGIN = new THREE.Vector3();
+// Cajas hifi a los lados de las barras (Vinyl Arena)
+const SPEAKERS_ENABLED_STORAGE_KEY = 'visualizerSpeakersEnabled';
+const SPEAKER_DESIGN_STORAGE_KEY = 'visualizerSpeakerDesign';
+const SPEAKER_FINISH_STORAGE_KEY = 'visualizerSpeakerFinish';
+const SPEAKER_COLOR_STORAGE_KEY = 'visualizerSpeakerColor';
+const SPEAKER_SENSITIVITY_STORAGE_KEY = 'visualizerSpeakerSensitivity';
+// Cuadro con la portada en la pared del fondo
+const COVER_ENABLED_STORAGE_KEY = 'visualizerCoverEnabled';
+const COVER_REQUEST_STORAGE_KEY = 'visualizerCoverRequest';
+// A la izquierda: desde la cámara inicial no lo tapan ni los controles ni las barras.
+const COVER_POSITION: [number, number, number] = [-38, 8.4, -73.8];
+const COVER_SIZE = 9.5;
+// Título y artista a la derecha del cuadro, alineados con su borde inferior.
+const WALL_TEXT_ENABLED_STORAGE_KEY = 'visualizerWallTextEnabled';
+const WALL_TEXT_FONT_STORAGE_KEY = 'visualizerWallTextFont';
+const WALL_TEXT_SIZE_STORAGE_KEY = 'visualizerWallTextSize';
+const WALL_TEXT_POSITION: [number, number, number] = [-31, 2.1, -73.75];
+const WALL_TEXT_WIDTH = 68;
+const WALL_FONT_KEYS = {
+  modern: 'wallFontModern', classic: 'wallFontClassic', poster: 'wallFontPoster',
+  script: 'wallFontScript', typewriter: 'wallFontTypewriter', handwritten: 'wallFontHandwritten',
+} as const;
+// Zócalos de las paredes
+const SKIRTING_ENABLED_STORAGE_KEY = 'visualizerSkirtingEnabled';
+const SKIRTING_DESIGN_STORAGE_KEY = 'visualizerSkirtingDesign';
+const SKIRTING_KEYS = {
+  pine: 'woodPine', oak: 'woodOak', walnut: 'woodWalnut', cherry: 'woodCherry',
+  mahogany: 'woodMahogany', beech: 'woodBeech', teak: 'woodTeak', wenge: 'woodWenge',
+} as const;
+const SPEAKER_DESIGN_KEYS = { tower: 'visualizerSpeakerTower', monitor: 'visualizerSpeakerMonitor', vintage: 'visualizerSpeakerVintage', vanthot: 'visualizerSpeakerVanThot', vanthotWhite: 'visualizerSpeakerVanThotWhite', nearfield: 'visualizerSpeakerNearField', led: 'visualizerSpeakerLed', energy: 'visualizerSpeakerEnergy' } as const;
+const SPEAKER_FINISH_KEYS = { dark: 'visualizerFinishDark', wood: 'visualizerFinishWood', custom: 'visualizerBarCustomColor' } as const;
+
+const readStoredColor = (key: string, fallback: string) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return isHexColor(raw) ? raw : fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 const readStoredNumber = (key: string, min: number, max: number, fallback: number) => {
   try {
@@ -249,6 +377,14 @@ const readStoredBoolean = (key: string, fallback: boolean) => {
   try {
     const saved = localStorage.getItem(key);
     if (saved === 'true' || saved === 'false') return saved === 'true';
+  } catch { /* noop */ }
+  return fallback;
+};
+
+const readStoredOption = <T extends string>(key: string, options: readonly T[], fallback: T): T => {
+  try {
+    const saved = localStorage.getItem(key) as T | null;
+    if (saved && options.includes(saved)) return saved;
   } catch { /* noop */ }
   return fallback;
 };
@@ -277,8 +413,13 @@ const getExpandedBandFrequency = (audioBandIndex: number, audioBandCount: number
 };
 
 // ── 3D Scene Model Renderer ──────────────────────────────────────────────────
-function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wallColor, responseSpeed, heightRange, bandMultiplier, wallBrightness, wallRoughness, barMode, barSingle, barCustom, barEmission, emissionSensitivity, blinkEnabled, blinkSequence, barStyle, barRadius, showLogo, logoSize, logoOpacity, logoPulse }: VisualizerProps) {
+function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wallColor, responseSpeed, heightRange, bandMultiplier, wallBrightness, wallRoughness, barMode, barSingle, barCustom, barEmission, emissionSensitivity, blinkEnabled, blinkSequence, barStyle, barRadius, showLogo, logoSize, logoOpacity, logoPulse, logoColor, logoRhythm, logoBeam, showTraffic, isChristmas, showTonearm, armDesign, deck, showDeckEq, deckEqLedColor, eqBandLevels, beltColor, discMode, discWobble, showSpeakers, speakerDesign, speakerFinish, speakerColor, speakerSensitivity, wallCover, trackCover, showWallText, wallTextFont, wallTextSize, skirting, cartridge, vinylActive, trackProgress, trackTitle, trackArtist }: VisualizerProps) {
+  const maxAnisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy());
   const groupRef = useRef<THREE.Group>(null);
+  const discWarp = useMemo(() => new DiscWarp(), []);
+  const discLabelRef = useRef<THREE.Group>(null);
+  // De 0 (parado) a 1: las piezas giratorias arrancan y frenan con inercia.
+  const spinLevel = useRef(0);
   const gltf = useGLTF(modelUrl) as any;
   const { nodes, materials, scene, animations } = gltf;
   const { actions, names } = useAnimations(animations || [], groupRef);
@@ -295,6 +436,20 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
   const blinkPhase = useRef<number[]>([]);
   const blinkEnv = useRef<number[]>([]);
   const sequencePhase = useRef(0);
+
+  // Default, Crystal y Vinyl Arena tienen paredes; City y Synthwave son abiertos.
+  const discDeck = nodes?.Tonearm_Pivot && nodes?.Floor_Disc ? deck : null;
+  const deckBase = showDeckEq ? EQUALIZER_HEIGHT : 0;
+  const logoAnchor = useMemo(() => {
+    const anchor: THREE.Object3D | null = nodes?.Logo_Anchor ?? null;
+    if (!anchor || !discDeck) return anchor;
+    // Más atrás y a la derecha, para que la bandeja no lo tape.
+    const moved = anchor.clone();
+    moved.position.z = DECK_LOGO_Z;
+    moved.position.x += 0.6;
+    return moved;
+  }, [nodes, discDeck]);
+  const hasWalls = !!(nodes?.Floor_Room || nodes?.Floor_Reflective);
 
   // Determine if this model has the Blender frequency band nodes
   const hasBandNodes = useMemo(() => {
@@ -367,15 +522,6 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
         mesh.position.x = modelCenterX
           + (source.position.x - modelCenterX) * copies
           + (copyIndex - (copies - 1) / 2) * spacing;
-        // Modelos circulares (extras.layout): las copias se reparten en ángulo.
-        if (source.userData.layout === 'radial') {
-          const radius = Math.hypot(source.position.x, source.position.z);
-          const angle = Math.atan2(source.position.x, source.position.z)
-            + ((copyIndex - (copies - 1) / 2) * Math.PI * 2) / audioBandCount;
-          mesh.position.x = Math.sin(angle) * radius;
-          mesh.position.z = Math.cos(angle) * radius;
-          mesh.rotation.y = angle;
-        }
         instances.push({
           key: `${band.nodeName}_${copyIndex}_${barStyle}`,
           hz: getExpandedBandFrequency(audioBandIndex, audioBandCount),
@@ -409,6 +555,27 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
     if (!nodes) return [];
     return Object.keys(nodes).filter((k) => k.startsWith('Floor'));
   }, [nodes]);
+
+  // Carriles para los vehículos: solo los modelos con nodos Traffic_Lane_*.
+  const trafficLanes = useMemo(() => Object.keys(nodes ?? {})
+    .filter((name) => name.startsWith('Traffic_Lane'))
+    .sort()
+    .map((name) => nodes[name] as THREE.Object3D), [nodes]);
+
+  // El suelo se mira casi de canto: sin anisotropía los detalles finos (surcos,
+  // rejillas) se emborronan.
+  useEffect(() => {
+    floorNodes.forEach((name) => {
+      // Lo translúcido del suelo se pinta antes que las barras translúcidas.
+      if ((nodes[name].material as THREE.Material | undefined)?.transparent) nodes[name].renderOrder = -1;
+      const mat = nodes[name].material as THREE.MeshStandardMaterial | undefined;
+      [mat?.map, mat?.emissiveMap].forEach((texture) => {
+        if (!texture || texture.anisotropy === maxAnisotropy) return;
+        texture.anisotropy = maxAnisotropy;
+        texture.needsUpdate = true;
+      });
+    });
+  }, [floorNodes, nodes, maxAnisotropy]);
 
   // Aplicar el color elegido al material compartido de piso/paredes (Mat_Floor).
   // Las barras usan sus propios materiales y no se ven afectadas.
@@ -597,11 +764,21 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
         }
       });
       // Piezas giratorias del modelo (extras.spin, en rad/s)
-      if (isPlaying) {
+      spinLevel.current = THREE.MathUtils.damp(spinLevel.current, isPlaying ? 1 : 0, 5, dt);
+      if (spinLevel.current > 0.001) {
         floorNodes.forEach((name) => {
-          const spin = nodes[name].userData?.spin;
-          if (spin) nodes[name].rotation.y += spin * dt;
+          const { spin, warpRadius } = nodes[name].userData ?? {};
+          if (spin) nodes[name].rotation.y += (warpRadius ? -discSpeedOf(discMode) : spin) * spinLevel.current * dt;
         });
+      }
+      // Balanceo del disco (extras.warpRadius); la etiqueta gira con él, salvo que se elija fija.
+      const disc = floorNodes.find((name) => nodes[name].userData?.warpRadius);
+      if (disc) {
+        discWarp.update(nodes[disc], discWobble, dt);
+        if (discLabelRef.current) {
+          discLabelRef.current.position.y = nodes.Track_Label.position.y + discWarp.lift;
+          discLabelRef.current.quaternion.copy(discMode === 'fixed' ? discWarp.tilt : nodes[disc].quaternion);
+        }
       }
     } else if (groupRef.current) {
       // Generic model fallback: react to bass and average volume
@@ -622,21 +799,95 @@ function Bands3DVisualizer({ analyserNode, modelUrl, isPlaying, accentColor, wal
           {bandInstances.map((instance) => (
             <primitive key={instance.key} object={instance.mesh} />
           ))}
-          {floorNodes.map((name) => (
+          {floorNodes.filter((name) => !discDeck || !(DECK_NODES.includes(name) || isHiddenByDeck(name, discDeck))).map((name) => (
             <primitive key={name} object={nodes[name]} />
           ))}
         </>
       ) : (
         <primitive object={scene} />
       )}
+      {/* Disco, etiqueta y brazo: en el suelo o, juntos, sobre la bandeja */}
+      <group scale={discDeck ? DECK_SCALE : 1} position={[0, 0, discDeck ? DECK_OFFSET_Z : 0]}>
+        {discDeck && showDeckEq && <DeckEqualizer design={discDeck} isPlaying={isPlaying} meterColor={deckEqLedColor} bandLevels={eqBandLevels} />}
+        {discDeck && (
+          <group position={[0, deckBase, 0]}>
+            <TurntableDeck design={discDeck} isPlaying={isPlaying} discSpeed={discSpeedOf(discMode)} beltColor={beltColor} disc={nodes.Floor_Disc} pivot={nodes.Tonearm_Pivot} />
+          </group>
+        )}
+        <group position={[0, discDeck ? deckBase + deckTop(discDeck) : 0, 0]}>
+          {discDeck && floorNodes.filter((name) => DECK_NODES.includes(name) && !isHiddenByDeck(name, discDeck)).map((name) => (
+            <primitive key={name} object={nodes[name]} />
+          ))}
+          {nodes?.Track_Label && (
+            <group ref={discLabelRef} position={nodes.Track_Label.position}>
+              <VinylTrackLabel
+                position={ORIGIN}
+                radius={nodes.Track_Label.userData.radius ?? 1}
+                title={trackTitle}
+                artist={trackArtist}
+                cover={trackCover}
+                fixed={discMode === 'fixed'}
+              />
+            </group>
+          )}
+          {showTonearm && nodes?.Tonearm_Pivot && nodes?.Floor_Disc && (
+            <VinylTonearm
+              design={armDesign}
+              pivot={nodes.Tonearm_Pivot}
+              cartridge={cartridge}
+              vinylActive={vinylActive}
+              isPlaying={isPlaying}
+              progress={trackProgress}
+              disc={nodes.Floor_Disc}
+              labelRadius={nodes.Track_Label?.userData.radius ?? 1}
+              warp={discWarp}
+            />
+          )}
+        </group>
+      </group>
+      {showSpeakers && nodes?.Speaker_Anchor && (
+        <HifiSpeakers
+          analyserNode={analyserNode}
+          isPlaying={isPlaying}
+          anchor={nodes.Speaker_Anchor}
+          spread={(Math.max(1, Math.round(bandMultiplier)) - 1) * (nodes.Speaker_Anchor.userData.spread ?? 0)}
+          design={speakerDesign}
+          finish={speakerFinish}
+          color={speakerColor}
+          sensitivity={speakerSensitivity}
+        />
+      )}
+      {hasWalls && skirting && <WoodSkirting design={skirting} />}
+      {hasWalls && wallCover && (
+        <CoverFrame src={wallCover} position={COVER_POSITION} size={COVER_SIZE} />
+      )}
+      {hasWalls && showWallText && (
+        <WallTrackText
+          title={trackTitle}
+          artist={trackArtist}
+          font={wallTextFont}
+          scale={wallTextSize}
+          position={WALL_TEXT_POSITION}
+          maxWidth={WALL_TEXT_WIDTH}
+        />
+      )}
+      {isChristmas && (
+        <ChristmasScene analyserNode={analyserNode} isPlaying={isPlaying} anchor={nodes?.Santa_Anchor ?? null} />
+      )}
+      {showTraffic && trafficLanes.length > 0 && (
+        <CityTraffic lanes={trafficLanes} artist={trackArtist} isPlaying={isPlaying} />
+      )}
       {showLogo && (
         <OaFloorLogo
           analyserNode={analyserNode}
           isPlaying={isPlaying}
-          anchor={nodes?.Logo_Anchor?.position ?? null}
+          anchor={logoAnchor}
           size={logoSize}
           opacity={logoOpacity}
           pulse={logoPulse}
+          color={logoColor}
+          rhythm={logoRhythm}
+          beam={logoBeam}
         />
       )}
     </group>
@@ -666,6 +917,38 @@ function getDiscoveredModels(): Record<string, string> {
   return models;
 }
 
+/** Fila de botones para elegir el diseño de un extra. */
+function OptionButtons<T extends string>({ options, value, onChange, enabled, accentColor, label }: {
+  options: readonly T[]; value: T; onChange: (value: T) => void; enabled: boolean; accentColor: string; label: (option: T) => string;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: '6px', margin: '10px 0 16px 21px', maxWidth: '460px', opacity: enabled ? 1 : 0.35 }}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          disabled={!enabled}
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          style={{
+            flex: 1,
+            padding: '7px 4px',
+            borderRadius: '6px',
+            border: value === option ? `1px solid ${accentColor}` : '1px solid rgba(255,255,255,0.12)',
+            background: value === option ? 'rgba(255,255,255,0.1)' : 'transparent',
+            color: 'inherit',
+            fontSize: '10px',
+            fontWeight: 700,
+            cursor: enabled ? 'pointer' : 'default',
+          }}
+        >
+          {label(option)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ── Main Visualizer Window Component ─────────────────────────────────────────
 export default function VisualizerWindow() {
   const { isLight, activeSkin } = useThemeSync();
@@ -684,6 +967,23 @@ export default function VisualizerWindow() {
   // Window State
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [track, setTrack] = useState({ title: '', artist: '', cartridge: '', vinylActive: false });
+  // En una ref: cambia en cada paquete y no debe volver a renderizar.
+  const trackProgressRef = useRef(0);
+  // Llega con cada paquete de audio: solo se actualiza si algo cambió.
+  const updateTrack = (next: any) => {
+    if (!next) return;
+    trackProgressRef.current = Number.isFinite(next.progress) ? next.progress : 0;
+    const title = String(next.title ?? '');
+    const artist = String(next.artist ?? '');
+    const cartridge = String(next.cartridge ?? '');
+    const vinylActive = next.vinylActive === true;
+    setTrack((prev) => (
+      prev.title === title && prev.artist === artist && prev.cartridge === cartridge && prev.vinylActive === vinylActive
+        ? prev
+        : { title, artist, cartridge, vinylActive }
+    ));
+  };
   const [modelsMap, setModelsMap] = useState<Record<string, string>>(getDiscoveredModels);
   // Último modelo usado (persistido: al reabrir carga el que el usuario dejó)
   const [selectedModel, setSelectedModel] = useState<string>(() => {
@@ -815,6 +1115,46 @@ export default function VisualizerWindow() {
   const [logoSize, setLogoSize] = useState(() => readStoredNumber(LOGO_SIZE_STORAGE_KEY, 0.5, 1.5, 1));
   const [logoOpacity, setLogoOpacity] = useState(() => readStoredNumber(LOGO_OPACITY_STORAGE_KEY, 0.1, 1, 1));
   const [logoPulse, setLogoPulse] = useState(() => readStoredBoolean(LOGO_PULSE_STORAGE_KEY, true));
+  const [logoColorEnabled, setLogoColorEnabled] = useState(() => readStoredBoolean(LOGO_COLOR_ENABLED_STORAGE_KEY, false));
+  const [logoColor, setLogoColor] = useState(() => readStoredColor(LOGO_COLOR_STORAGE_KEY, '#ff5200'));
+  const [logoRhythm, setLogoRhythm] = useState(() => readStoredBoolean(LOGO_RHYTHM_STORAGE_KEY, false));
+  const [logoBeamEnabled, setLogoBeamEnabled] = useState(() => readStoredBoolean(LOGO_BEAM_ENABLED_STORAGE_KEY, false));
+  const [logoBeamColor, setLogoBeamColor] = useState(() => readStoredColor(LOGO_BEAM_COLOR_STORAGE_KEY, '#38c8ff'));
+  const [logoBeamSpeed, setLogoBeamSpeed] = useState(() => readStoredNumber(LOGO_BEAM_SPEED_STORAGE_KEY, 0.3, 3, 1.2));
+  const logoBeam = useMemo(
+    () => (logoBeamEnabled ? { color: logoBeamColor, speed: logoBeamSpeed } : null),
+    [logoBeamEnabled, logoBeamColor, logoBeamSpeed],
+  );
+  // Decoración navideña automática según la fecha del equipo
+  const isChristmas = useChristmasSeason();
+  const [armDesign, setArmDesign] = useState(() => readStoredOption(ARM_DESIGN_STORAGE_KEY, ARM_DESIGNS, 'curved'));
+  const [showDeck, setShowDeck] = useState(() => readStoredBoolean(DECK_ENABLED_STORAGE_KEY, false));
+  const [showDeckEqLeds, setShowDeckEqLeds] = useState(() => readStoredBoolean(DECK_EQ_LEDS_STORAGE_KEY, false));
+  const [deckEqLedColor, setDeckEqLedColor] = useState(() => readStoredColor(DECK_EQ_LED_COLOR_STORAGE_KEY, '#ff2a1a'));
+  const eqBandLevels = useRef<number[]>([]);
+  const [beltColor, setBeltColor] = useState(() => readStoredColor(BELT_COLOR_STORAGE_KEY, BELT_DEFAULT_COLOR));
+  const [discMode, setDiscMode] = useState(() => readStoredOption(DISC_MODE_STORAGE_KEY, DISC_MODES, '33'));
+  const [showDeckEq, setShowDeckEq] = useState(() => readStoredBoolean(DECK_EQ_STORAGE_KEY, false));
+  const [deckDesign, setDeckDesign] = useState(() => readStoredOption(DECK_DESIGN_STORAGE_KEY, DECK_DESIGNS, 'dj'));
+  const [showTonearm, setShowTonearm] = useState(() => readStoredBoolean(TONEARM_ENABLED_STORAGE_KEY, false));
+  const [wobbleEnabled, setWobbleEnabled] = useState(() => readStoredBoolean(WOBBLE_ENABLED_STORAGE_KEY, false));
+  const [wobbleAmount, setWobbleAmount] = useState(() => readStoredNumber(WOBBLE_AMOUNT_STORAGE_KEY, WOBBLE_MIN, WOBBLE_MAX, 1.5));
+  const [showSpeakers, setShowSpeakers] = useState(() => readStoredBoolean(SPEAKERS_ENABLED_STORAGE_KEY, false));
+  const [speakerDesign, setSpeakerDesign] = useState(() => readStoredOption(SPEAKER_DESIGN_STORAGE_KEY, SPEAKER_DESIGNS, 'tower'));
+  const [speakerFinish, setSpeakerFinish] = useState(() => readStoredOption(SPEAKER_FINISH_STORAGE_KEY, SPEAKER_FINISHES, 'wood'));
+  const [speakerColor, setSpeakerColor] = useState(() => {
+    const saved = localStorage.getItem(SPEAKER_COLOR_STORAGE_KEY);
+    return isHexColor(saved) ? saved : '#c92a2a';
+  });
+  const [speakerSensitivity, setSpeakerSensitivity] = useState(() => readStoredNumber(SPEAKER_SENSITIVITY_STORAGE_KEY, 0, 2, 1));
+  const [showCover, setShowCover] = useState(() => readStoredBoolean(COVER_ENABLED_STORAGE_KEY, false));
+  const [showWallText, setShowWallText] = useState(() => readStoredBoolean(WALL_TEXT_ENABLED_STORAGE_KEY, false));
+  const [wallTextFont, setWallTextFont] = useState(() => readStoredOption(WALL_TEXT_FONT_STORAGE_KEY, WALL_FONTS, 'modern'));
+  const [wallTextSize, setWallTextSize] = useState(() => readStoredNumber(WALL_TEXT_SIZE_STORAGE_KEY, 0.5, 2, 1));
+  const [showSkirting, setShowSkirting] = useState(() => readStoredBoolean(SKIRTING_ENABLED_STORAGE_KEY, false));
+  const [skirtingDesign, setSkirtingDesign] = useState(() => readStoredOption(SKIRTING_DESIGN_STORAGE_KEY, SKIRTING_DESIGNS, 'oak'));
+  const [cover, setCover] = useState<string | null>(null);
+  const [showTraffic, setShowTraffic] = useState(() => readStoredBoolean(TRAFFIC_ENABLED_STORAGE_KEY, false));
   const [emissionSensitivity, setEmissionSensitivity] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(EMISSION_SENSITIVITY_STORAGE_KEY));
@@ -903,8 +1243,47 @@ export default function VisualizerWindow() {
       localStorage.setItem(LOGO_SIZE_STORAGE_KEY, String(logoSize));
       localStorage.setItem(LOGO_OPACITY_STORAGE_KEY, String(logoOpacity));
       localStorage.setItem(LOGO_PULSE_STORAGE_KEY, String(logoPulse));
+      localStorage.setItem(LOGO_COLOR_ENABLED_STORAGE_KEY, String(logoColorEnabled));
+      localStorage.setItem(LOGO_COLOR_STORAGE_KEY, logoColor);
+      localStorage.setItem(LOGO_RHYTHM_STORAGE_KEY, String(logoRhythm));
+      localStorage.setItem(LOGO_BEAM_ENABLED_STORAGE_KEY, String(logoBeamEnabled));
+      localStorage.setItem(LOGO_BEAM_COLOR_STORAGE_KEY, logoBeamColor);
+      localStorage.setItem(LOGO_BEAM_SPEED_STORAGE_KEY, String(logoBeamSpeed));
     } catch { /* noop */ }
-  }, [showLogo, logoSize, logoOpacity, logoPulse]);
+  }, [showLogo, logoSize, logoOpacity, logoPulse, logoColorEnabled, logoColor, logoRhythm, logoBeamEnabled, logoBeamColor, logoBeamSpeed]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SPEAKERS_ENABLED_STORAGE_KEY, String(showSpeakers));
+      localStorage.setItem(SPEAKER_DESIGN_STORAGE_KEY, speakerDesign);
+      localStorage.setItem(SPEAKER_FINISH_STORAGE_KEY, speakerFinish);
+      localStorage.setItem(SPEAKER_COLOR_STORAGE_KEY, speakerColor);
+      localStorage.setItem(SPEAKER_SENSITIVITY_STORAGE_KEY, String(speakerSensitivity));
+      localStorage.setItem(COVER_ENABLED_STORAGE_KEY, String(showCover));
+      localStorage.setItem(WALL_TEXT_ENABLED_STORAGE_KEY, String(showWallText));
+      localStorage.setItem(WALL_TEXT_FONT_STORAGE_KEY, wallTextFont);
+      localStorage.setItem(WALL_TEXT_SIZE_STORAGE_KEY, String(wallTextSize));
+      localStorage.setItem(SKIRTING_ENABLED_STORAGE_KEY, String(showSkirting));
+      localStorage.setItem(SKIRTING_DESIGN_STORAGE_KEY, skirtingDesign);
+    } catch { /* noop */ }
+  }, [showSpeakers, speakerDesign, speakerFinish, speakerColor, speakerSensitivity, showCover, showWallText, wallTextFont, wallTextSize, showSkirting, skirtingDesign]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRAFFIC_ENABLED_STORAGE_KEY, String(showTraffic));
+      localStorage.setItem(TONEARM_ENABLED_STORAGE_KEY, String(showTonearm));
+      localStorage.setItem(ARM_DESIGN_STORAGE_KEY, armDesign);
+      localStorage.setItem(DECK_ENABLED_STORAGE_KEY, String(showDeck));
+      localStorage.setItem(DECK_DESIGN_STORAGE_KEY, deckDesign);
+      localStorage.setItem(DECK_EQ_STORAGE_KEY, String(showDeckEq));
+      localStorage.setItem(DISC_MODE_STORAGE_KEY, discMode);
+      localStorage.setItem(BELT_COLOR_STORAGE_KEY, beltColor);
+      localStorage.setItem(DECK_EQ_LEDS_STORAGE_KEY, String(showDeckEqLeds));
+      localStorage.setItem(DECK_EQ_LED_COLOR_STORAGE_KEY, deckEqLedColor);
+      localStorage.setItem(WOBBLE_ENABLED_STORAGE_KEY, String(wobbleEnabled));
+      localStorage.setItem(WOBBLE_AMOUNT_STORAGE_KEY, String(wobbleAmount));
+    } catch { /* noop */ }
+  }, [showTraffic, showTonearm, armDesign, showDeck, deckDesign, showDeckEq, showDeckEqLeds, deckEqLedColor, beltColor, discMode, wobbleEnabled, wobbleAmount]);
 
   const handleCameraChange = useCallback((camera: CameraState) => {
     try { localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify(camera)); } catch { /* noop */ }
@@ -1017,7 +1396,9 @@ export default function VisualizerWindow() {
           }
         }
         if (data?.sampleRate) sampleRateRef.current = data.sampleRate;
+        if (Array.isArray(data?.eqLevels)) eqBandLevels.current = data.eqLevels;
         if (typeof data?.isPlaying === 'boolean') setIsPlaying(data.isPlaying);
+        updateTrack(data?.track);
       };
     } catch { }
 
@@ -1031,8 +1412,13 @@ export default function VisualizerWindow() {
         }
       }
       if (data?.sampleRate) sampleRateRef.current = data.sampleRate;
+      if (Array.isArray(data?.eqLevels)) eqBandLevels.current = data.eqLevels;
       if (typeof data?.isPlaying === 'boolean') setIsPlaying(data.isPlaying);
+      if (data && 'cover' in data) setCover(typeof data.cover === 'string' && data.cover ? data.cover : null);
+      updateTrack(data?.track);
     });
+    // Pide la portada actual a la ventana principal (evento storage)
+    try { localStorage.setItem(COVER_REQUEST_STORAGE_KEY, String(Date.now())); } catch { /* noop */ }
 
     // Fullscreen state sync from Electron
     const cleanupFs = window.ipcRenderer?.on('visualizer-fullscreen-change', (fsState: boolean) => {
@@ -1173,6 +1559,7 @@ export default function VisualizerWindow() {
             >
               {t('visualizer3D').toUpperCase()}
             </span>
+            {isChristmas && <ChristmasIcon size={22} />}
 
             {/* Playback indicator pill */}
             <div
@@ -1391,6 +1778,8 @@ export default function VisualizerWindow() {
           }}
         >
           <Canvas
+            // Evita el desplazamiento automático del navegador con el botón central
+            onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
             shadows
             camera={{ position: [0, 4, 10], fov: 42 }}
             gl={{ antialias: true, alpha: true }}
@@ -1453,6 +1842,36 @@ export default function VisualizerWindow() {
                 logoSize={logoSize}
                 logoOpacity={logoOpacity}
                 logoPulse={logoPulse}
+                logoColor={logoColorEnabled ? logoColor : null}
+                logoRhythm={logoRhythm}
+                logoBeam={logoBeam}
+                showTraffic={showTraffic}
+                isChristmas={isChristmas}
+                showTonearm={showTonearm}
+                armDesign={armDesign}
+                deck={showDeck ? deckDesign : null}
+                showDeckEq={showDeckEq}
+                deckEqLedColor={showDeckEqLeds ? deckEqLedColor : null}
+                eqBandLevels={eqBandLevels}
+                beltColor={beltColor}
+                discMode={discMode}
+                discWobble={wobbleEnabled ? wobbleAmount : 0}
+                showSpeakers={showSpeakers}
+                speakerDesign={speakerDesign}
+                speakerFinish={speakerFinish}
+                speakerColor={speakerColor}
+                speakerSensitivity={speakerSensitivity}
+                wallCover={showCover ? cover : null}
+                trackCover={cover}
+                showWallText={showWallText}
+                wallTextFont={wallTextFont}
+                wallTextSize={wallTextSize}
+                skirting={showSkirting ? skirtingDesign : null}
+                cartridge={track.cartridge}
+                vinylActive={track.vinylActive}
+                trackProgress={trackProgressRef}
+                trackTitle={track.title}
+                trackArtist={track.artist}
               />
             </Suspense>
 
@@ -1555,6 +1974,227 @@ export default function VisualizerWindow() {
                           </span>
                           <input type="range" min={min} max={max} step="0.05" value={value} disabled={!showLogo} onChange={(e) => setValue(Number(e.target.value))} style={{ width: '100%', accentColor }} />
                         </label>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', marginTop: '14px', fontSize: '11px', fontWeight: 700, opacity: showLogo ? 1 : 0.35 }}>
+                      {([
+                        ['visualizerLogoColor', logoColorEnabled, setLogoColorEnabled, logoColor, setLogoColor],
+                        ['visualizerLogoRhythm', logoRhythm, setLogoRhythm, null, null],
+                        ['visualizerLogoBeam', logoBeamEnabled, setLogoBeamEnabled, logoBeamColor, setLogoBeamColor],
+                      ] as const).map(([key, checked, setChecked, color, setColor]) => (
+                        <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: showLogo ? 'pointer' : 'default' }}>
+                            <input type="checkbox" checked={checked} disabled={!showLogo} onChange={(e) => setChecked(e.target.checked)} style={{ accentColor }} />
+                            {t(key)}
+                          </label>
+                          {color && setColor && (
+                            <input
+                              type="color"
+                              value={color}
+                              disabled={!showLogo || !checked}
+                              onChange={(e) => setColor(e.target.value)}
+                              aria-label={t(key)}
+                              style={{ width: '32px', height: '22px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', opacity: checked ? 1 : 0.35 }}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <label style={{ display: 'block', marginTop: '14px', maxWidth: '360px', fontSize: '11px', fontWeight: 700, opacity: showLogo && logoBeamEnabled ? 1 : 0.35 }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                        <span>{t('visualizerLogoBeamSpeed')}</span>
+                        <span style={{ color: accentColor }}>{logoBeamSpeed.toFixed(1)}</span>
+                      </span>
+                      <input type="range" min="0.3" max="3" step="0.1" value={logoBeamSpeed} disabled={!showLogo || !logoBeamEnabled} onChange={(e) => setLogoBeamSpeed(Number(e.target.value))} style={{ width: '100%', accentColor }} />
+                    </label>
+                  </div>
+
+                  {/* ── Extras de cada diseño: brazo, balanceo y cajas (Vinyl Arena) y vehículos (City) ── */}
+                  <div style={{ gridColumn: '1 / -1', padding: '16px', borderRadius: '10px', background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700, marginBottom: '12px' }}>
+                      <input type="checkbox" checked={showTonearm} onChange={(e) => setShowTonearm(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerTonearm')}
+                    </label>
+                    <OptionButtons options={ARM_DESIGNS} value={armDesign} onChange={setArmDesign} enabled={showTonearm} accentColor={accentColor} label={(option) => t(ARM_DESIGN_KEYS[option])} />
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}>
+                      <input type="checkbox" checked={showDeck} onChange={(e) => setShowDeck(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerDeck')}
+                    </label>
+                    <OptionButtons options={DECK_DESIGNS} value={deckDesign} onChange={setDeckDesign} enabled={showDeck} accentColor={accentColor} label={(option) => t(DECK_DESIGN_KEYS[option])} />
+                    {deckDesign === 'belt' && (
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', fontWeight: 700, margin: '0 0 16px 21px', opacity: showDeck ? 1 : 0.35 }}>
+                        <input
+                          type="color"
+                          value={beltColor}
+                          disabled={!showDeck}
+                          onChange={(e) => setBeltColor(e.target.value)}
+                          style={{ width: '32px', height: '22px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                        />
+                        {t('visualizerBeltColor')}
+                        <span style={{ opacity: 0.6, fontFamily: 'monospace' }}>{beltColor.toUpperCase()}</span>
+                      </label>
+                    )}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: showDeck ? 'pointer' : 'default', fontSize: '11px', fontWeight: 700, margin: '0 0 16px 21px', opacity: showDeck ? 1 : 0.35 }}>
+                      <input type="checkbox" checked={showDeckEq} disabled={!showDeck} onChange={(e) => setShowDeckEq(e.target.checked)} style={{ accentColor }} />
+                      {t('visualizerDeckEq')}
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', fontWeight: 700, margin: '0 0 16px 42px', opacity: showDeck && showDeckEq ? 1 : 0.35 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: showDeck && showDeckEq ? 'pointer' : 'default' }}>
+                        <input type="checkbox" checked={showDeckEqLeds} disabled={!showDeck || !showDeckEq} onChange={(e) => setShowDeckEqLeds(e.target.checked)} style={{ accentColor }} />
+                        {t('visualizerDeckEqLeds')}
+                      </label>
+                      <input
+                        type="color"
+                        value={deckEqLedColor}
+                        disabled={!showDeck || !showDeckEq || !showDeckEqLeds}
+                        onChange={(e) => setDeckEqLedColor(e.target.value)}
+                        aria-label={t('visualizerDeckEqLeds')}
+                        style={{ width: '32px', height: '22px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}
+                      />
+                    </div>
+                    <div style={{ fontSize: '11px', fontWeight: 700 }}>{t('visualizerDiscMode')}</div>
+                    <OptionButtons options={DISC_MODES} value={discMode} onChange={setDiscMode} enabled accentColor={accentColor} label={(option) => (option === 'fixed' ? t('discFixedLabel') : `${option} rpm`)} />
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}>
+                      <input type="checkbox" checked={wobbleEnabled} onChange={(e) => setWobbleEnabled(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerWobble')}
+                    </label>
+                    <label style={{ display: 'block', margin: '10px 0 16px 21px', maxWidth: '360px', fontSize: '11px', fontWeight: 700, opacity: wobbleEnabled ? 1 : 0.35 }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                        <span>{t('visualizerWobbleAmount')}</span>
+                        <span style={{ color: accentColor }}>{wobbleAmount.toFixed(1)}°</span>
+                      </span>
+                      <input type="range" min={WOBBLE_MIN} max={WOBBLE_MAX} step="0.1" value={wobbleAmount} disabled={!wobbleEnabled} onChange={(e) => setWobbleAmount(Number(e.target.value))} style={{ width: '100%', accentColor }} />
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}>
+                      <input type="checkbox" checked={showSpeakers} onChange={(e) => setShowSpeakers(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerSpeakers')}
+                    </label>
+                    <div style={{ margin: '10px 0 16px 21px', maxWidth: '360px', opacity: showSpeakers ? 1 : 0.35 }}>
+                      {([
+                        [SPEAKER_DESIGNS, speakerDesign, setSpeakerDesign, SPEAKER_DESIGN_KEYS],
+                        [SPEAKER_FINISHES, speakerFinish, setSpeakerFinish, SPEAKER_FINISH_KEYS],
+                      ] as Array<[readonly string[], string, (value: any) => void, Record<string, string>]>).map(([options, selected, select, keys]) => (
+                        <div key={options[0]} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '8px' }}>
+                          {options.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              disabled={!showSpeakers}
+                              aria-pressed={selected === option}
+                              onClick={() => select(option)}
+                              style={{
+                                flex: 1,
+                                padding: '7px 4px',
+                                borderRadius: '6px',
+                                border: selected === option ? `1px solid ${accentColor}` : '1px solid rgba(255,255,255,0.12)',
+                                background: selected === option ? 'rgba(255,255,255,0.1)' : 'transparent',
+                                color: 'inherit',
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                cursor: showSpeakers ? 'pointer' : 'default',
+                              }}
+                            >
+                              {t(keys[option] as any)}
+                            </button>
+                          ))}
+                        </div>
+                      ))}
+                      <label style={{ display: 'block', margin: '12px 0 8px', fontSize: '11px', fontWeight: 700 }}>
+                        <span style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                          <span>{t('visualizerSpeakerSensitivity')}</span>
+                          <span style={{ color: accentColor }}>{speakerSensitivity.toFixed(2)}</span>
+                        </span>
+                        <input type="range" min="0" max="2" step="0.05" value={speakerSensitivity} disabled={!showSpeakers} onChange={(e) => setSpeakerSensitivity(Number(e.target.value))} style={{ width: '100%', accentColor }} />
+                      </label>
+                      {speakerFinish === 'custom' && (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10px' }}>
+                          <input
+                            type="color"
+                            value={speakerColor}
+                            disabled={!showSpeakers}
+                            onChange={(e) => setSpeakerColor(e.target.value)}
+                            aria-label={t('visualizerBarCustomColor')}
+                            style={{ width: '32px', height: '22px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                          />
+                          <span style={{ opacity: 0.6, fontFamily: 'monospace' }}>{speakerColor.toUpperCase()}</span>
+                        </label>
+                      )}
+                    </div>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}>
+                      <input type="checkbox" checked={showTraffic} onChange={(e) => setShowTraffic(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerTraffic')}
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700, marginTop: '12px' }}>
+                      <input type="checkbox" checked={showCover} onChange={(e) => setShowCover(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerCover')}
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700, marginTop: '12px' }}>
+                      <input type="checkbox" checked={showWallText} onChange={(e) => setShowWallText(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerWallText')}
+                    </label>
+                    <div style={{ margin: '10px 0 16px 21px', maxWidth: '460px', opacity: showWallText ? 1 : 0.35 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                        {WALL_FONTS.map((font) => (
+                          <button
+                            key={font}
+                            type="button"
+                            disabled={!showWallText}
+                            aria-pressed={wallTextFont === font}
+                            onClick={() => setWallTextFont(font)}
+                            style={{
+                              padding: '7px 4px',
+                              borderRadius: '6px',
+                              border: wallTextFont === font ? `1px solid ${accentColor}` : '1px solid rgba(255,255,255,0.12)',
+                              background: wallTextFont === font ? 'rgba(255,255,255,0.1)' : 'transparent',
+                              color: 'inherit',
+                              fontSize: '12px',
+                              fontFamily: WALL_FONT_STYLES[font].family,
+                              fontWeight: WALL_FONT_STYLES[font].weight,
+                              cursor: showWallText ? 'pointer' : 'default',
+                            }}
+                          >
+                            {t(WALL_FONT_KEYS[font])}
+                          </button>
+                        ))}
+                      </div>
+                      <label style={{ display: 'block', marginTop: '12px', fontSize: '11px', fontWeight: 700 }}>
+                        <span style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                          <span>{t('visualizerWallTextSize')}</span>
+                          <span style={{ color: accentColor }}>{wallTextSize.toFixed(2)}</span>
+                        </span>
+                        <input type="range" min="0.5" max="2" step="0.05" value={wallTextSize} disabled={!showWallText} onChange={(e) => setWallTextSize(Number(e.target.value))} style={{ width: '100%', accentColor }} />
+                      </label>
+                    </div>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: 700, marginTop: '12px' }}>
+                      <input type="checkbox" checked={showSkirting} onChange={(e) => setShowSkirting(e.target.checked)} style={{ accentColor, cursor: 'pointer' }} />
+                      {t('visualizerSkirting')}
+                    </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', margin: '10px 0 0 21px', maxWidth: '460px', opacity: showSkirting ? 1 : 0.35 }}>
+                      {SKIRTING_DESIGNS.map((design) => (
+                        <button
+                          key={design}
+                          type="button"
+                          disabled={!showSkirting}
+                          aria-pressed={skirtingDesign === design}
+                          onClick={() => setSkirtingDesign(design)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            padding: '7px 4px',
+                            borderRadius: '6px',
+                            border: skirtingDesign === design ? `1px solid ${accentColor}` : '1px solid rgba(255,255,255,0.12)',
+                            background: skirtingDesign === design ? 'rgba(255,255,255,0.1)' : 'transparent',
+                            color: 'inherit',
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            cursor: showSkirting ? 'pointer' : 'default',
+                          }}
+                        >
+                          <span aria-hidden="true" style={{ width: '12px', height: '12px', borderRadius: '3px', flexShrink: 0, background: SKIRTINGS[design].tone, border: '1px solid rgba(255,255,255,0.25)' }} />
+                          {t(SKIRTING_KEYS[design])}
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -1999,7 +2639,7 @@ export default function VisualizerWindow() {
             }}
           >
             <span>{t('visualizerDragRotate')}</span>
-            <span>R-CLICK: PAN</span>
+            <span>R/MIDDLE-CLICK: PAN</span>
             <span>SCROLL: ZOOM</span>
             <span>DOUBLE CLICK: FULLSCREEN</span>
           </div>

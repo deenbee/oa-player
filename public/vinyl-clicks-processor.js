@@ -46,7 +46,8 @@ class VinylClicksProcessor extends AudioWorkletProcessor {
       this.samplesUntilNextClick--;
 
       if (this.samplesUntilNextClick <= 0) {
-        const duration = Math.floor(pitch * (Math.random() * 0.45 + 0.75));
+        // El tono se mide en muestras a 48 kHz: así suena igual a cualquier frecuencia.
+        const duration = Math.floor(pitch * (this.rate / 48000) * (Math.random() * 0.45 + 0.75));
         const randomPan = (Math.random() * 1.8) - 0.9;
 
         this.activeClicks.push({

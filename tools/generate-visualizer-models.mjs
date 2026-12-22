@@ -7,10 +7,20 @@
 //  - Los nodos estáticos deben empezar por "Floor" o no se dibujan.
 //  - El material Mat_Floor recibe el color de piso/paredes elegido.
 //  - extras (userData) opcionales:
-//      layout: 'radial'  las copias x2/x3 se reparten en círculo
 //      tileUV: true      la textura se repite con la altura en vez de estirarse
 //      spin: <rad/s>     el nodo gira mientras suena la música
-//  - Logo_Anchor (nodo vacío): centro del logo OA. Sin él va delante de las barras.
+//      warpRadius: <r>   disco de ese radio que puede balancearse al girar
+//  - Logo_Anchor (nodo vacío): centro del logo OA y extras.scale opcional. Sin él
+//    el logo va delante de las barras.
+//  - Track_Label (nodo vacío, extras.radius): etiqueta con logo, pista y artista.
+//  - Santa_Anchor (nodo vacío, extras.scale opcional): sitio de Papá Noel y el árbol
+//    en fechas navideñas. Sin él van delante de las barras, a la izquierda.
+//  - Tonearm_Pivot (nodo vacío, extras.length): eje del brazo opcional que dibuja
+//    VinylTonearm.tsx, con la aguja a esa distancia. Avanza con la pista.
+//  - Speaker_Anchor (nodo vacío, extras.spread): sitio de la caja hifi derecha y
+//    cuánto se separa por cada multiplicación de las barras.
+//  - Traffic_Lane_* (nodos vacíos, extras.direction 1/-1 y extras.speed): carriles
+//    por los que pasan los vehículos opcionales de CityTraffic.tsx.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -31,11 +41,11 @@ const rnd = () => {
 const range = (a, b) => a + rnd() * (b - a);
 
 // ── Textura PNG (fila 0 = v 0) ───────────────────────────────────────────────
-function png(size, pixel) {
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y++) {
+function png(size, pixel, height = size) {
+  const raw = Buffer.alloc(height * (size * 4 + 1));
+  for (let y = 0; y < height; y++) {
     for (let x = 0; x < size; x++) {
-      const [r, g, b, a = 1] = pixel((x + 0.5) / size, (y + 0.5) / size);
+      const [r, g, b, a = 1] = pixel((x + 0.5) / size, (y + 0.5) / height);
       const o = y * (size * 4 + 1) + 1 + x * 4;
       [r, g, b, a].forEach((c, k) => { raw[o + k] = Math.round(Math.min(1, Math.max(0, c)) * 255); });
     }
@@ -50,7 +60,7 @@ function png(size, pixel) {
   };
   const head = Buffer.alloc(13);
   head.writeUInt32BE(size, 0);
-  head.writeUInt32BE(size, 4);
+  head.writeUInt32BE(height, 4);
   head.set([8, 6, 0, 0, 0], 8);
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
@@ -198,12 +208,12 @@ function crystal() {
     node: (i) => ({ position: [BAR_X[i], 0, 0] }),
   });
 
-  // Losas hexagonales con luz en las juntas.
-  const R = 1.05, tiles = [], glow = glb.material('Mat_HexGlow', { emissive: [0.08, 0.5, 0.9], strength: 0.8 });
+  // Losas hexagonales con juntas finas y luz al 50 %, para que el piso se vea liso.
+  const R = 1.05, tiles = [], glow = glb.material('Mat_HexGlow', { color: [0.05, 0.05, 0.05, 0.5], emissive: [0.08, 0.5, 0.9], strength: 0.8, blend: true });
   for (let q = -22; q <= 22; q++) {
     for (let r = -22; r <= 22; r++) {
       const x = R * Math.sqrt(3) * (q + r / 2), z = R * 1.5 * r;
-      if (Math.hypot(x, z) < 27) tiles.push(new THREE.CircleGeometry(R * 0.965, 6, Math.PI / 6).rotateX(-Math.PI / 2).translate(x, 0, z));
+      if (Math.hypot(x, z) < 27) tiles.push(new THREE.CircleGeometry(R * 0.978, 6, Math.PI / 6).rotateX(-Math.PI / 2).translate(x, 0, z));
     }
   }
   const stone = glb.material('Mat_Floor', { rough: 0.35 });
@@ -230,55 +240,68 @@ function crystal() {
 
 // ── 2. Arena Vinilo ──────────────────────────────────────────────────────────
 function vinylArena() {
+  seed = 22;
   const glb = new Glb();
-  const RADIUS = 3.55, DISC = 3;
+  // Un LP da 33⅓ vueltas por minuto (aquí, en rad/s).
+  const RPM_33 = (100 / 3) * Math.PI * 2 / 60;
+  const DISC = 2.9, LABEL = 1.42, CENTER_Z = 1.1, BARS_Z = -2.8;
   const fade = glb.texture(png(64, gray((u, v) => 0.18 + 0.6 * v * v)));
   const bar = () => {
-    const g = new THREE.BoxGeometry(0.5, 1, 0.34).translate(0, 0.5, 0);
+    const g = new THREE.BoxGeometry(0.56, 1, 0.4).translate(0, 0.5, 0);
     const p = g.getAttribute('position'), uv = g.getAttribute('uv');
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5, p.getY(i) * 0.96 + 0.02);
     return g;
   };
   const colors = [[1, 0.06, 0.1], [1, 0.22, 0], [1, 0.5, 0], [1, 0.8, 0.1], [0.3, 1, 0.3], [0, 0.85, 0.8], [0.1, 0.45, 1], [0.6, 0.15, 1]];
+  // Barras en línea recta, al fondo del disco.
   bars(glb, bar, colors, {
     material: { emissiveMap: fade, rough: 0.3 },
-    // Empieza atrás a la izquierda y recorre el círculo.
-    node: (i) => {
-      const a = ((i + 0.5) / 8) * Math.PI * 2 - Math.PI;
-      return { position: [Math.sin(a) * RADIUS, 0, Math.cos(a) * RADIUS], rotationY: a, extras: { layout: 'radial' } };
-    },
+    node: (i) => ({ position: [BAR_X[i], 0, BARS_Z] }),
   });
 
-  // Surcos y dos reflejos en cuña: al girar se nota el movimiento del disco.
-  const vinyl = glb.texture(png(512, gray((u, v) => {
-    const x = u - 0.5, y = v - 0.5, r = Math.hypot(x, y) * 2;
-    const gap = [0.5, 0.68, 0.84].some((g) => Math.abs(r - g) < 0.009) || r > 0.97;
-    const groove = gap ? 0.25 : 0.55 + 0.45 * Math.sin(r * Math.PI * 2 * 34);
-    const sheen = Math.abs(Math.cos(Math.atan2(y, x) - 0.6)) ** 14;
-    return groove * (0.1 + 0.6 * sheen);
-  })));
-  glb.mesh('Floor_Disc', new THREE.CircleGeometry(DISC, 96).rotateX(-Math.PI / 2).translate(0, 0.012, 0),
-    glb.material('Mat_Vinyl', { color: [0.01, 0.01, 0.012, 1], rough: 0.4, emissive: [0.55, 0.55, 0.62], emissiveMap: vinyl }), { extras: { spin: -1.2 } });
-
-  const label = glb.texture(png(512, (u, v) => {
-    const x = u - 0.5, y = v - 0.5, r = Math.hypot(x, y) * 2, a = Math.atan2(y, x) / (Math.PI * 2) + 0.5;
-    if (r < 0.06) return [0.02, 0.02, 0.02];
-    if (r > 0.94 || Math.abs(r - 0.42) < 0.012) return [1, 0.85, 0.55];
-    if (r > 0.5 && r < 0.86) return Math.floor(a * 24) % 2 && a < 0.5 ? [0.1, 0.03, 0] : [0.95, 0.38, 0.03];
-    return [0.75, 0.24, 0.01];
-  }));
-  glb.mesh('Floor_Label', new THREE.CircleGeometry(1.05, 64).rotateX(-Math.PI / 2).translate(0, 0.025, 0),
-    glb.material('Mat_Label', { color: [1, 1, 1, 1], map: label, emissive: [1, 1, 1], emissiveMap: label, strength: 0.45 }), { extras: { spin: -1.2 } });
+  // Textura polar (u = ángulo, v = radio): permite surcos muy finos con pocos KB.
+  // Los dos reflejos en cuña hacen visible el giro del disco.
+  const GROOVES = 150, tone = Array.from({ length: GROOVES + 1 }, () => range(0.65, 1));
+  const vinyl = glb.texture(png(64, gray((u, v) => {
+    const gap = [0.3, 0.56, 0.8].some((g) => Math.abs(v - g) < 0.007) || v > 0.975 || v < 0.03;
+    const f = (v * GROOVES) % 1;
+    const groove = gap ? 0.22 : (0.32 + 0.68 * Math.exp(-(((f - 0.5) / 0.16) ** 2))) * tone[Math.floor(v * GROOVES)];
+    const sheen = Math.abs(Math.cos((u - 0.1) * Math.PI * 2)) ** 14;
+    return groove * (0.09 + 0.62 * sheen);
+  }), 2048));
+  const disc = new THREE.RingGeometry(LABEL - 0.05, DISC, 192);
+  const dp = disc.getAttribute('position'), duv = disc.getAttribute('uv');
+  for (let i = 0; i < dp.count; i++) {
+    const r = Math.hypot(dp.getX(i), dp.getY(i));
+    duv.setXY(i, (i % 193) / 192, (r - LABEL + 0.05) / (DISC - LABEL + 0.05));
+  }
+  glb.mesh('Floor_Disc', disc.rotateX(-Math.PI / 2),
+    glb.material('Mat_Vinyl', { color: [0.01, 0.01, 0.012, 1], rough: 0.4, emissive: [0.55, 0.55, 0.62], emissiveMap: vinyl }),
+    { position: [0, 0.012, CENTER_Z], extras: { spin: -RPM_33, warpRadius: DISC } });
+  // Poste metálico del plato: fijo y recto, asoma por el agujero de la etiqueta.
+  glb.mesh('Floor_Spindle', mergeGeometries([
+    new THREE.CylinderGeometry(0.05, 0.05, 0.34, 24).translate(0, 0.17, 0),
+    new THREE.SphereGeometry(0.05, 24, 12).translate(0, 0.34, 0),
+  ]), glb.material('Mat_Spindle', { color: [0.8, 0.82, 0.86, 1], metal: 0.4, rough: 0.2, emissive: [0.6, 0.63, 0.68], strength: 0.35 }), { position: [0, 0, CENTER_Z] });
+  // La etiqueta (logo, pista y artista) la dibuja VinylTrackLabel.tsx.
+  glb.node({ name: 'Track_Label', translation: [0, 0.02, CENTER_Z], extras: { radius: LABEL } });
 
   const neon = glb.material('Mat_Rim', { emissive: [1, 0.28, 0.01], strength: 1.1 });
-  const ring = (r, w, y) => new THREE.RingGeometry(r, r + w, 128).rotateX(-Math.PI / 2).translate(0, y, 0);
-  glb.mesh('Floor_Rim', mergeGeometries([ring(DISC + 0.03, 0.04, 0.012), ring(4.1, 0.06, 0.012), ring(4.3, 0.02, 0.012)]), neon);
+  const ring = (r, w) => new THREE.RingGeometry(r, r + w, 128).rotateX(-Math.PI / 2);
+  glb.mesh('Floor_Rim', mergeGeometries([ring(DISC + 0.03, 0.035), ring(DISC + 0.36, 0.05)]), neon, { position: [0, 0.012, CENTER_Z] });
   // Marcas estroboscópicas como las del plato de un tocadiscos.
   const dots = [];
-  for (let k = 0; k < 96; k++) dots.push(plane(0.11, 0.11, 0, 0.012, 4.55).rotateY((k / 96) * Math.PI * 2));
-  glb.mesh('Floor_Strobe', mergeGeometries(dots), glb.material('Mat_Strobe', { color: [0.7, 0.7, 0.72, 1], metal: 0.6, rough: 0.3, emissive: [0.5, 0.5, 0.55], strength: 0.5 }), { extras: { spin: -0.25 } });
+  for (let k = 0; k < 96; k++) dots.push(plane(0.08, 0.08, 0, 0, DISC + 0.21).rotateY((k / 96) * Math.PI * 2));
+  glb.mesh('Floor_Strobe', mergeGeometries(dots), glb.material('Mat_Strobe', { color: [0.7, 0.7, 0.72, 1], metal: 0.6, rough: 0.3, emissive: [0.5, 0.5, 0.55], strength: 0.5 }),
+    { position: [0, 0.012, CENTER_Z], extras: { spin: -0.25 } });
   glb.mesh('Floor_Room', room(), glb.material('Mat_Floor', { rough: 0.35 }));
-  glb.node({ name: 'Logo_Anchor', translation: [0, 0.04, 0] });
+  glb.node({ name: 'Santa_Anchor', translation: [-4.6, 0.02, 0.9], extras: { scale: 0.85 } });
+  // Cajas hifi junto a la última barra; con x2/x3 las barras ocupan 3.6 más por lado.
+  glb.node({ name: 'Speaker_Anchor', translation: [4.6, 0, BARS_Z], extras: { spread: 3.6 } });
+  // Brazo: eje fuera del plato, atrás a la derecha.
+  glb.node({ name: 'Tonearm_Pivot', translation: [3.55, 0.012, -1.45], extras: { length: 3.9 } });
+  // Al lado del plato, para no tapar la etiqueta.
+  glb.node({ name: 'Logo_Anchor', translation: [5.05, 0.03, 0.2], extras: { scale: 0.75 } });
   glb.save('vinyl_arena.glb');
 }
 
@@ -386,9 +409,11 @@ function city() {
   };
   const widths = [0.78, 0.62, 0.7, 0.54, 0.76, 0.58, 0.68, 0.52], depths = [0.7, 0.8, 0.55, 0.62, 0.72, 0.85, 0.6, 0.55];
   const colors = [[1, 0.12, 0.3], [1, 0.32, 0.08], [1, 0.62, 0.12], [0.45, 1, 0.35], [0.1, 0.9, 1], [0.2, 0.45, 1], [0.6, 0.25, 1], [1, 0.25, 0.9]];
-  bars(glb, (i) => tower(i), colors, {
+  // Torres esbeltas: 40 % del ancho y fondo base, con dos columnas de ventanas.
+  const SLIM = 0.4;
+  bars(glb, (i) => tower(i, 0.5), colors, {
     material: { emissiveMap: windows, rough: 0.25, metal: 0.3 },
-    node: (i) => ({ position: [BAR_X[i], 0, 0], scale: [widths[i], 1, depths[i]], extras: { tileUV: true } }),
+    node: (i) => ({ position: [BAR_X[i], 0, 0], scale: [widths[i] * SLIM, 1, depths[i] * SLIM], extras: { tileUV: true } }),
   });
 
   glb.mesh('Floor_Ground', plane(150, 150), glb.material('Mat_Floor', { rough: 0.35 }));
@@ -401,6 +426,12 @@ function city() {
   });
   glb.mesh('Floor_Lanes', mergeGeometries(paint), glb.material('Mat_Lane', { color: [0.8, 0.7, 0.3, 1], emissive: [1, 0.72, 0.2], strength: 0.9 }));
   glb.mesh('Floor_Kerb', mergeGeometries(kerb), glb.material('Mat_Kerb', { emissive: [0.15, 0.7, 1], strength: 1.1 }));
+
+  // En la acera entre las dos calzadas, delante de las barras.
+  glb.node({ name: 'Santa_Anchor', translation: [-4.6, 0.02, 0.55], extras: { scale: 0.75 } });
+  // Dos carriles por calzada, uno en cada sentido.
+  [[3.4, 1, 3.2], [1.8, -1, 2.6], [-1.8, 1, 2.9], [-3.4, -1, 3.5]].forEach(([z, direction, speed], i) =>
+    glb.node({ name: `Traffic_Lane_${i + 1}`, translation: [0, 0.02, z], extras: { direction, speed } }));
 
   // Horizonte de edificios, siempre más lejos que la cámara (máx. 35).
   const skyline = [];

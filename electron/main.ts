@@ -2378,7 +2378,22 @@ app.on('activate', () => {
   }
 })
 
+// Una sola copia abierta: dos instancias comparten perfil y se pisan los ajustes.
+// Un segundo arranque solo trae al frente la ventana que ya existe.
+const isPrimaryInstance = app.requestSingleInstanceLock();
+if (!isPrimaryInstance) app.quit();
+
+app.on('second-instance', () => {
+  // Durante la pantalla de carga la ventana principal aún no debe mostrarse
+  if (!win || win.isDestroyed() || splashWin) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
+
 app.whenReady().then(() => {
+  if (!isPrimaryInstance) return;
+
   // Global CORS interceptor for all HTTP/HTTPS traffic
   // This bypasses the Chromium Web Audio strict CORS check by ensuring every response has Access-Control-Allow-Origin: *
   session.defaultSession.webRequest.onHeadersReceived({

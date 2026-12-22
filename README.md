@@ -80,9 +80,22 @@ Built for those who appreciate both exceptional sound quality and modern aesthet
 - **Audius Integration**: Discover, search, and stream music from Audius.
 - **Web Radios**: 		   Built-in support for online radio stations. Add your own custom streams via URL (M3U, PLS).
 
-### 🆕 New in Version 1.6.0
+### 🆕 New in Version 1.8.1
 - **Four new OA 3D scenes**: Crystal, Vinyl Arena, Synthwave and City, next to the Default one. Pick them from the model list in the visualizer.
-- **3D OA logo on the floor**: Turn it on in the visualizer settings. It works with every scene, can pulse with the bass, and has size and opacity controls.
+- **3D OA logo on the floor**: Turn it on in the visualizer settings. It works with every scene, can pulse with the bass, and has size and opacity controls. It can also use a custom color, change color with the beat, or show a light beam running along its wave.
+- **Turntable**: An optional checkbox puts the Vinyl Arena record on a turntable: professional DJ with a pulsing red strobe light, tall hi-fi wood, classic, or a belt-drive design with the belt, in any color, and spinning motor in view. A graphic equalizer can sit under it, showing your real 10, 16 or 32 band settings and a light when it is on. Optional band lights, in any color, glow with the strength of the music at each frequency.
+- **Vinyl Arena tonearm**: An optional checkbox shows the tonearm (classic curved, straight DJ or vintage wood) with the cartridge selected in OA Player. The arm moves inward as the song plays and stays at the start for online radio. The cartridge turns gold while the vinyl sound is off.
+- **Record speed**: The Vinyl Arena record and its label spin together at a real 33 or 45 rpm. A still label option keeps the title readable while the record turns. The label shows the current cover, or the OA Player logo when there is none.
+- **Record wobble**: An optional checkbox makes the Vinyl Arena record wobble like a slightly warped one, with a fader for the amount.
+- **Hi-fi speakers**: An optional checkbox places a pair of speakers beside the Vinyl Arena bars. Eight designs (tower, studio monitor, 70s vintage, OA VanThot in black or white, OA Near Field Monitor, OA Modern LED Speakers with color-changing lights, and the cylindrical OA Modern Energy) in dark, wood or a custom color, with a fader for how much the cones move.
+- **Cover art on the wall**: An optional checkbox hangs the cover of the song or radio station in a frame on the back wall (Default, Crystal and Vinyl Arena).
+- **Song title on the wall**: An optional checkbox writes the current title and artist on the wall, to the right of the frame, with six fonts and an adjustable size.
+- **Wooden skirting boards**: An optional checkbox adds skirting boards to the walls, with eight designs in different woods.
+- **Tonearm in the main player**: A new switch in Settings shows the tonearm, seen from above, on the vinyl artwork. It uses the selected cartridge and moves inward as the song plays. Clicking its round base hides or shows it too.
+- **City traffic**: An optional checkbox sends trucks, buses and taxis along the road carrying the name of the artist that is playing.
+- **New OA Nature display**: A redrawn animated landscape that follows the rain, wind and thunder levels. Right-click it to change its colors.
+- **Middle-button drag**: The middle mouse button now moves the 3D view, like the right button.
+- **Christmas decoration**: From December 1 to January 6, every OA 3D scene shows Santa, wearing headphones with color-changing lights, next to a Christmas tree with blinking lights and a star that glints now and then.
 
 | Crystal | Vinyl Arena |
 |:---:|:---:|
@@ -106,10 +119,13 @@ Download from the [releases page](https://github.com/deenbee/oa-player/releases)
 
 | System | x64 | ARM64 |
 |---|---|---|
-| Windows (portable, no installation) | `.exe` | `.exe` |
+| Windows installer (recommended) | `-setup.exe` | `-setup.exe` |
+| Windows portable (no installation) | `-portable.exe` | `-portable.exe` |
 | Linux AppImage | ✅ | ✅ |
 | Linux .deb | ✅ | ✅ |
 | Linux .snap | ✅ | ✅ |
+
+The portable version unpacks itself on every launch, so it starts more slowly. Some antivirus programs (for example Avast) also test it first and close it before the real window opens. The installer avoids the repeated unpacking.
 
 Snap Store: https://snapcraft.io/oa-player
 
@@ -122,7 +138,7 @@ npm ci
 npm run dev                  # development
 npx tsc && npx vite build    # compile
 npx electron-builder --linux AppImage deb --x64 --arm64
-npx electron-builder --win portable --x64
+npx electron-builder --win nsis portable --x64
 ```
 
 Pushing a tag named `oa_player_*` runs the GitHub Actions build for every platform and creates a draft release.

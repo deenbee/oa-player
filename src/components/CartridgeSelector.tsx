@@ -10,7 +10,7 @@ interface Cartridge {
   border?: string;
 }
 
-const CARTRIDGES: Cartridge[] = [
+export const CARTRIDGES: Cartridge[] = [
   { id: 'retro', nameKey: 'cartridgeRetro70s', descKey: 'descRetro70s', color: '#eae0c8', glow: 'rgba(234, 224, 200, 0.8)' },
   { id: 'green', nameKey: 'cartridgeGreenTech', descKey: 'descGreenTech', color: '#10b981', glow: 'rgba(16, 185, 129, 0.8)' },
   { id: 'silver', nameKey: 'cartridgeStudioSilver', descKey: 'descStudioSilver', color: '#cbd5e1', glow: 'rgba(203, 213, 225, 0.8)' },

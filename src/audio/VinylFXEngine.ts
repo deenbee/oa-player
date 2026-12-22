@@ -1,3 +1,6 @@
+/** Frecuencia de corte de los clicks, en Hz. */
+const CLICKS_CUTOFF = 3000;
+
 export class VinylFXEngine {
   private ctx: AudioContext;
   private outputNode: GainNode;
@@ -6,6 +9,7 @@ export class VinylFXEngine {
   public noiseGain: GainNode;
   public crackleGain: GainNode;
   public clicksGain: GainNode;
+  private clicksFilter: BiquadFilterNode;
 
   // Fuentes y buffers
   private noiseBuffer: AudioBuffer | null = null;
@@ -41,6 +45,12 @@ export class VinylFXEngine {
     this.clicksGain = this.ctx.createGain();
     this.clicksGain.gain.value = 0;
     this.clicksGain.connect(this.outputNode);
+    // Quita el filo agudo de los clicks sin tocar la música.
+    this.clicksFilter = this.ctx.createBiquadFilter();
+    this.clicksFilter.type = 'lowpass';
+    this.clicksFilter.frequency.value = CLICKS_CUTOFF;
+    this.clicksFilter.Q.value = -3; // en dB: corte suave, sin realce
+    this.clicksFilter.connect(this.clicksGain);
   }
 
   public getContext(): AudioContext {
@@ -71,6 +81,8 @@ export class VinylFXEngine {
     // Cargamos y configuramos el Worklet de Clicks
     try {
       await this.ctx.audioWorklet.addModule(workletPath);
+      // Si el motor de audio se rehízo mientras cargaba, ya hay otro efecto en marcha.
+      if (this.ctx.state === 'closed') return;
       this.clicksNode = new AudioWorkletNode(this.ctx, 'vinyl-clicks-processor', {
         numberOfInputs: 0,
         numberOfOutputs: 1,
@@ -79,7 +91,7 @@ export class VinylFXEngine {
         channelCountMode: 'explicit',
         channelInterpretation: 'speakers',
       });
-      this.clicksNode.connect(this.clicksGain);
+      this.clicksNode.connect(this.clicksFilter);
     } catch (e) {
       console.error("[VinylFXEngine] Error loading AudioWorklet:", e);
     }

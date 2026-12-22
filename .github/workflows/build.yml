@@ -67,7 +67,7 @@ jobs:
           echo "::notice::snap arm64 started and stayed running"
 
   windows:
-    name: Windows (portable exe x64/arm64)
+    name: Windows (setup + portable exe x64/arm64)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,8 +79,8 @@ jobs:
       - run: npx tsc
       - run: npx vite build
       # One call per arch: a single call would pack both into one large exe.
-      - run: npx electron-builder --win portable --x64 --publish never
-      - run: npx electron-builder --win portable --arm64 --publish never
+      - run: npx electron-builder --win nsis portable --x64 --publish never
+      - run: npx electron-builder --win nsis portable --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: windows

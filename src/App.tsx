@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
-import { Play, Pause, SkipForward, SkipBack, Volume2, List, Settings as SettingsIcon, Minus, Square, X, Music, Search, Plus, FolderOpen, Trash2, Info, Globe, Activity, BarChart2, Waves, Sliders, Power, Shuffle, Repeat, Repeat1, Download, Upload, Save, AlertTriangle, Edit, Radio, LogOut, GripVertical, ExternalLink, RefreshCw, AlignLeft, PaintBucket, Keyboard, Circle, ChevronLeft, ChevronRight, Layers, Box, Clock } from 'lucide-react'
+import { Play, Pause, SkipForward, SkipBack, Volume2, List, Settings as SettingsIcon, Minus, Square, X, Music, Search, Plus, FolderOpen, Trash2, Info, Globe, Activity, BarChart2, Waves, Sliders, Power, Shuffle, Repeat, Repeat1, Download, Upload, Save, AlertTriangle, Edit, Radio, LogOut, GripVertical, ExternalLink, RefreshCw, AlignLeft, PaintBucket, Keyboard, Circle, ChevronLeft, ChevronRight, Layers, Box, Clock, Disc3 } from 'lucide-react'
 // Ensure the rename modal imports Edit icon at top if not already imported
 
 import { motion, AnimatePresence, useAnimation, Reorder } from 'framer-motion'
@@ -17,6 +17,7 @@ import { setupHotkeys, type HotkeyAction, HOTKEYS } from './hotkeys'
 import { CassetteTape, CassetteDesign } from './components/CassetteTape'
 import { LicenseModal } from './components/LicenseModal'
 import { VinylDisk, VinylDesign } from './components/VinylDisk'
+import { VinylArmTop } from './components/VinylArmTop'
 import VuMeter from './components/VuMeter'
 import { skinPresets } from './skin_colors'
 import { useThemeSync } from './hooks/useThemeSync'
@@ -119,7 +120,7 @@ declare global {
 
 const isWindows = typeof window !== 'undefined' && window.navigator.userAgent.toLowerCase().includes('win');
 const INITIAL_TRACKS: Track[] = []
-const APP_VERSION = '1.6.0'
+const APP_VERSION = '1.8.1'
 const GENRES = ['Rock', 'Pop', 'Electronic', 'Jazz', 'Classical', 'Hip-Hop', 'Metal', 'Blues', 'Country', 'Reggae', 'Chillout', 'Acoustic'];
 const DEFAULT_NATURAL_DYNAMICS_CROSSOVERS = [60, 250, 1000, 4000, 8000];
 const DEFAULT_NATURAL_DYNAMICS_INTENSITIES = new Array(6).fill(0);
@@ -638,6 +639,7 @@ function App() {
     const saved = localStorage.getItem('balance')
     return saved ? parseFloat(saved) : 0
   })
+  const [showVinylArm, setShowVinylArm] = useState(() => localStorage.getItem('showVinylArm') === 'true')
   const [confirmClose, setConfirmClose] = useState(() => localStorage.getItem('confirmClose') === 'true')
   const [showVuMeters, setShowVuMeters] = useState(() => localStorage.getItem('showVuMeters') !== 'false')
   const [vuMeterStyle, setVuMeterStyle] = useState<'classic' | 'cyber' | 'aurora'>(() => (localStorage.getItem('vuMeterStyle') as any) || 'classic')
@@ -2187,6 +2189,10 @@ function App() {
   }, [confirmClose])
 
   useEffect(() => {
+    localStorage.setItem('showVinylArm', showVinylArm.toString())
+  }, [showVinylArm])
+
+  useEffect(() => {
     localStorage.setItem('showVuMeters', showVuMeters.toString())
   }, [showVuMeters])
 
@@ -3584,6 +3590,36 @@ function App() {
     };
   }, [showAdvancedStereoWindow]);
 
+  // Avance del brazo de los vinilos. Una radio online no tiene final: siempre al inicio.
+  const vinylArmProgress = !/live/i.test(currentTrack.duration || '') && Number.isFinite(duration) && duration > 0 && Number.isFinite(progress)
+    ? Math.min(1, Math.max(0, progress))
+    : 0;
+  // Pista y cápsula en curso para la etiqueta y el brazo del vinilo del visor 3D (ref: el envío de
+  // audio no debe reiniciarse en cada cambio de pista)
+  const visualizerTrackRef = useRef({ title: '', artist: '', cartridge: '', vinylActive: false, progress: 0 });
+  visualizerTrackRef.current = {
+    title: currentTrack.title,
+    artist: currentTrack.artist,
+    cartridge: vinylCartridge,
+    vinylActive: textureEffect === 'vinyl',
+    progress: vinylArmProgress,
+  };
+
+  // Portada para el cuadro del visor 3D. Va aparte del audio porque puede pesar
+  // bastante: solo se envía al cambiar o cuando el visor la pide al abrirse.
+  const [visualizerCoverRequest, setVisualizerCoverRequest] = useState(0);
+  useEffect(() => {
+    const onRequest = (e: StorageEvent) => {
+      if (e.key === 'visualizerCoverRequest') setVisualizerCoverRequest((count) => count + 1);
+    };
+    window.addEventListener('storage', onRequest);
+    return () => window.removeEventListener('storage', onRequest);
+  }, []);
+  const visualizerCover = currentTrack.cover || currentTrack.image || null;
+  useEffect(() => {
+    window.ipcRenderer?.send('visualizer-audio-data', { cover: visualizerCover });
+  }, [visualizerCover, visualizerCoverRequest]);
+
   // 3D Visualizer real-time audio spectrum streaming
   useEffect(() => {
     let intervalId: number;
@@ -3593,6 +3629,7 @@ function App() {
     } catch { }
 
     let frame = 0;
+    let eqLevels: number[] | undefined;
     const sendVisualizerAudio = () => {
       frame++;
       const analyser = player.getAnalyser();
@@ -3600,25 +3637,30 @@ function App() {
         const data = new Uint8Array(analyser.frequencyBinCount);
         analyser.getByteFrequencyData(data);
         const sampleRate = (Howler as any).ctx?.sampleRate || 44100;
+        // Solo si el visor muestra las luces del ecualizador
+        if (frame % 2 === 0) eqLevels = localStorage.getItem('visualizerDeckEqLeds') === 'true' ? player.getEqBandLevels() : undefined;
 
         if (bc) {
-          bc.postMessage({ spectrum: data, sampleRate, isPlaying: true });
+          bc.postMessage({ spectrum: data, sampleRate, eqLevels, isPlaying: true, track: visualizerTrackRef.current });
         }
         if (frame % 2 === 0) {
           window.ipcRenderer?.send('visualizer-audio-data', {
             spectrum: Array.from(data),
             sampleRate,
-            isPlaying: true
+            eqLevels,
+            isPlaying: true,
+            track: visualizerTrackRef.current
           });
         }
       } else if (!isPlaying && frame % 15 === 0) {
         if (bc) {
-          bc.postMessage({ spectrum: new Uint8Array(512), sampleRate: 44100, isPlaying: false });
+          bc.postMessage({ spectrum: new Uint8Array(512), sampleRate: 44100, isPlaying: false, track: visualizerTrackRef.current });
         }
         window.ipcRenderer?.send('visualizer-audio-data', {
           spectrum: new Array(512).fill(0),
           sampleRate: 44100,
-          isPlaying: false
+          isPlaying: false,
+          track: visualizerTrackRef.current
         });
       }
 
@@ -3950,6 +3992,17 @@ function App() {
                       vinylControls={vinylControls}
                       design={vinylDesign}
                       onCycleDesign={cycleVinylDesign}
+                      arm={(
+                        <VinylArmTop
+                          visible={showVinylArm}
+                          onToggle={() => setShowVinylArm(v => !v)}
+                          label={t('showVinylArm')}
+                          cartridge={vinylCartridge}
+                          vinylActive={textureEffect === 'vinyl'}
+                          isPlaying={isPlaying}
+                          progress={vinylArmProgress}
+                        />
+                      )}
                     />
                   )}
 
@@ -4721,6 +4774,46 @@ function App() {
                           left: confirmClose ? '20px' : '3px',
                           width: '14px', height: '14px', borderRadius: '50%',
                           background: confirmClose ? (isLightAccent ? '#000' : '#fff') : 'var(--text-dim)',
+                          transition: 'all 0.25s cubic-bezier(0.4,0,0.2,1)',
+                          boxShadow: '0 1px 4px rgba(0,0,0,0.4)'
+                        }} />
+                      </div>
+                    </div>
+                  </div>
+                  {/* Brazo sobre el vinilo */}
+                  <div className="setting-row" style={{ marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{
+                          width: '32px', height: '32px', borderRadius: '8px',
+                          background: showVinylArm ? 'var(--accent-glow)' : 'var(--bg-card)',
+                          border: `1px solid ${showVinylArm ? 'var(--accent)' : 'var(--border)'}`,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          transition: 'all 0.2s', flexShrink: 0
+                        }}>
+                          <Disc3 size={15} color={showVinylArm ? 'var(--accent)' : 'var(--text-dim)'} />
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)' }}>{t('showVinylArm')}</div>
+                        </div>
+                      </div>
+                      <div
+                        onClick={() => setShowVinylArm(v => !v)}
+                        style={{
+                          width: '40px', height: '22px', borderRadius: '11px',
+                          background: showVinylArm ? 'var(--accent)' : 'var(--bg-card)',
+                          border: `1px solid ${showVinylArm ? 'var(--accent)' : 'var(--border)'}`,
+                          position: 'relative', cursor: 'pointer',
+                          transition: 'all 0.25s cubic-bezier(0.4,0,0.2,1)',
+                          boxShadow: showVinylArm ? '0 0 10px var(--accent-glow)' : 'none',
+                          flexShrink: 0
+                        }}
+                      >
+                        <div style={{
+                          position: 'absolute', top: '3px',
+                          left: showVinylArm ? '20px' : '3px',
+                          width: '14px', height: '14px', borderRadius: '50%',
+                          background: showVinylArm ? (isLightAccent ? '#000' : '#fff') : 'var(--text-dim)',
                           transition: 'all 0.25s cubic-bezier(0.4,0,0.2,1)',
                           boxShadow: '0 1px 4px rgba(0,0,0,0.4)'
                         }} />

@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { motion } from 'framer-motion';
 import { CloudRain, Droplets, Power, RefreshCw, Waves, Wind, X, Sliders, Zap, Music } from 'lucide-react';
+import { NATURE_PALETTES, OaNatureDisplay } from './OaNatureDisplay';
 import { translations } from '../translations';
 import { OA_NATURE_DEFAULTS, setThunderFlashCallback } from '../audio/OaNature';
 
@@ -28,15 +29,6 @@ type NatureState = {
   masterSourceGain: number;
   musicDepth: number;
 };
-
-const DISPLAY_COLORS = [
-  { bg: 'linear-gradient(180deg, #2a0000 0%, #0a0000 100%)', rain: '#ff6b4a', wind: '#ffd700' },
-  { bg: 'linear-gradient(180deg, #3a2000 0%, #1a0a00 100%)', rain: '#ffa54a', wind: '#ffe08a' },
-  { bg: 'linear-gradient(180deg, #002a10 0%, #000a00 100%)', rain: '#4aff8a', wind: '#b8ffb8' },
-  { bg: 'linear-gradient(180deg, #001a3a 0%, #00001a 100%)', rain: '#4ab8ff', wind: '#8ad4ff' },
-  { bg: 'linear-gradient(180deg, #2a003a 0%, #0a001a 100%)', rain: '#c84aff', wind: '#e0b8ff' },
-  { bg: 'linear-gradient(180deg, #002a2a 0%, #000a0a 100%)', rain: '#4affd4', wind: '#8affd4' }
-];
 
 function getLanguage(): Language {
   const saved = typeof window !== 'undefined' ? localStorage.getItem('language') : null;
@@ -118,7 +110,7 @@ export default function OaNatureWindow() {
   const [flashOpacity, setFlashOpacity] = useState(0);
 
   const t = (key: string) => translations[language]?.[key] || translations.en?.[key] || key;
-  const display = DISPLAY_COLORS[displayColorIdx] || DISPLAY_COLORS[0];
+  const display = NATURE_PALETTES[displayColorIdx] || NATURE_PALETTES[0];
 
   const writeSetting = <K extends keyof NatureState>(key: K, value: NatureState[K]) => {
     setState(prev => ({ ...prev, [key]: value }));
@@ -225,28 +217,6 @@ export default function OaNatureWindow() {
   useEffect(() => {
     window.ipcRenderer.send('resize-oa-nature', 700, 480);
   }, []);
-  const rainDrops = useMemo(() => Array.from({ length: 34 }, (_, i) => ({
-    left: `${(i * 29) % 100}%`,
-    delay: `${(i % 9) * 0.14}s`,
-    duration: `${0.75 + (i % 5) * 0.08}s`,
-    opacity: 0.28 + (i % 4) * 0.12
-  })), []);
-
-  const windLines = useMemo(() => Array.from({ length: 7 }, (_, i) => ({
-    top: `${22 + i * 9}%`,
-    width: `${54 + (i % 3) * 24}px`,
-    delay: `${i * 0.16}s`
-  })), []);
-
-  const grassBlades = useMemo(() => Array.from({ length: 28 }, (_, i) => ({
-    left: `${(i * 11 + 5) % 108}%`,
-    height: `${12 + (i % 6) * 3}px`,
-    delay: `${(i % 10) * 0.18}s`,
-    width: `${1 + (i % 3) * 0.5}px`
-  })), []);
-
-  const grassSwayDuration = state.enabled ? 2.8 - state.windIntensity * 1.6 : 0;
-  const grassSwayAngle = state.enabled ? 2 + state.windIntensity * 7 : 0;
 
   return (
     <div style={{ background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', width: '100vw', padding: '16px', overflow: 'hidden', boxSizing: 'border-box' }}>
@@ -363,112 +333,30 @@ export default function OaNatureWindow() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-            <div onContextMenu={(e) => { e.preventDefault(); const next = (displayColorIdx + 1) % DISPLAY_COLORS.length; setDisplayColorIdx(next); localStorage.setItem('oaNatureDisplayColor', next.toString()); }} style={{ width: '260px', height: '260px', flexShrink: 0, background: display.bg, border: '2px solid #000', borderRadius: '4px', boxShadow: 'inset 0 4px 15px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.05)', position: 'relative', overflow: 'hidden' }}>
-              {/* Sheen gradient */}
-              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '40%', background: 'linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 100%)', pointerEvents: 'none', zIndex: 8 }} />
-
-              {/* House and scenery (always visible, behind window in interior mode) */}
-              <div style={{ position: 'absolute', inset: 0, zIndex: 1, opacity: state.enabled ? 0.55 : 0.15, transition: 'opacity 180ms ease', pointerEvents: 'none' }}>
-                <svg width="260" height="260" viewBox="0 0 260 260" style={{ position: 'absolute', inset: 0 }}>
-                  {/* Sun rays from upper-left */}
-                  <g opacity="0.18">
-                    <polygon points="0,0 120,260 60,260 0,60" fill={display.wind} />
-                    <polygon points="0,0 180,260 130,260 0,30" fill={display.wind} />
-                    <polygon points="0,0 240,260 200,260 0,20" fill={display.wind} />
-                  </g>
-                  {/* Countryside hill */}
-                  <ellipse cx="130" cy="210" rx="160" ry="45" fill="rgba(0,0,0,0.3)" />
-                  {/* House body */}
-                  <rect x="92" y="138" width="76" height="56" rx="2" fill="rgba(0,0,0,0.5)" />
-                  {/* Roof */}
-                  <polygon points="78,140 130,102 182,140" fill="rgba(0,0,0,0.6)" />
-                  {/* Chimney */}
-                  <rect x="148" y="106" width="12" height="28" fill="rgba(0,0,0,0.45)" />
-                  {/* Door */}
-                  <rect x="115" y="166" width="26" height="28" rx="1" fill="rgba(0,0,0,0.6)" />
-                  {/* Door knob */}
-                  <circle cx="126" cy="180" r="2" fill="rgba(255,255,255,0.15)" />
-                  {/* Window */}
-                  <rect x="100" y="152" width="14" height="14" rx="1" fill="rgba(255,200,100,0.12)" />
-                  {/* Window cross */}
-                  <line x1="107" y1="152" x2="107" y2="166" stroke="rgba(0,0,0,0.3)" strokeWidth="1" />
-                  <line x1="100" y1="159" x2="114" y2="159" stroke="rgba(0,0,0,0.3)" strokeWidth="1" />
-                  {/* Ground */}
-                  <rect x="0" y="194" width="260" height="66" fill="rgba(0,0,0,0.25)" />
-                  {/* Grass blades (static SVG + animated via CSS) */}
-                  {grassBlades.map((blade, i) => (
-                    <line key={i} x1={parseFloat(blade.left) * 2.6} y1={260 - parseFloat(blade.height)} x2={parseFloat(blade.left) * 2.6} y2="260" stroke={display.wind} strokeWidth={blade.width} strokeLinecap="round" opacity="0.25" style={{ transformOrigin: `${parseFloat(blade.left) * 2.6}px 260px`, animation: `oa-nature-grass ${grassSwayDuration}s ease-in-out ${blade.delay} infinite` }} />
-                  ))}
-                </svg>
-              </div>
-
-              {/* Lightning Flash layer */}
-              <div style={{ position: 'absolute', inset: 0, background: 'white', opacity: flashOpacity, pointerEvents: 'none', zIndex: 4, transition: 'opacity 30ms ease-out' }} />
-
-              {/* Interior: window covering 3/4 */}
-              {state.windowClosed && (
-                <div style={{ position: 'absolute', inset: 0, zIndex: 6, pointerEvents: 'none' }}>
-                  <svg width="260" height="260" viewBox="0 0 260 260" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
-                    <defs>
-                      <mask id="windowCutout">
-                        <rect x="-2" y="-2" width="264" height="264" fill="white" />
-                        <rect x="26" y="26" width="208" height="195" rx="3" fill="black" />
-                      </mask>
-                    </defs>
-                    {/* Opaque wall with window cutout */}
-                    <rect x="-2" y="-2" width="264" height="264" fill="rgba(8,12,10,1)" mask="url(#windowCutout)" />
-                    {/* Window glass */}
-                    <rect x="26" y="26" width="208" height="195" rx="3" fill="rgba(15,30,28,0.35)" />
-                    {/* Glass reflection */}
-                    <polygon points="26,26 120,26 26,90" fill="rgba(255,255,255,0.04)" />
-                    <rect x="30" y="30" width="200" height="187" rx="2" fill="rgba(255,255,255,0.02)" />
-                    {/* Window cross bars */}
-                    <line x1="130" y1="26" x2="130" y2="221" stroke="rgba(60,50,40,0.7)" strokeWidth="3" />
-                    <line x1="26" y1="110" x2="234" y2="110" stroke="rgba(60,50,40,0.7)" strokeWidth="3" />
-                    {/* Window frame border */}
-                    <rect x="26" y="26" width="208" height="195" rx="3" fill="none" stroke="rgba(50,40,30,0.8)" strokeWidth="4" />
-                    {/* Window sill */}
-                    <rect x="20" y="216" width="220" height="12" rx="2" fill="rgba(50,40,30,0.7)" stroke="rgba(40,35,30,0.5)" strokeWidth="1" />
-                    {/* Wall below sill (opaque) */}
-                    <rect x="-2" y="228" width="264" height="34" fill="rgba(8,12,10,1)" />
-                  </svg>
-                </div>
-              )}
-
-              {/* Rain + Wind layer */}
-              <div style={{ position: 'absolute', inset: 0, opacity: state.enabled ? 1 : 0, transition: 'opacity 180ms ease', zIndex: 3 }}>
-                {rainDrops.map((drop, i) => (
-                  <span key={i} style={{ position: 'absolute', left: drop.left, top: '-28px', width: '1px', height: `${18 + (i % 4) * 7}px`, background: display.rain, opacity: drop.opacity * state.rainVolume, transform: 'rotate(-12deg)', animation: `oa-nature-rain ${drop.duration} linear ${drop.delay} infinite` }} />
-                ))}
-                {windLines.map((line, i) => (
-                  <span key={i} style={{ position: 'absolute', top: line.top, left: '-88px', width: line.width, height: '1px', background: `linear-gradient(90deg, transparent, ${display.wind}, transparent)`, opacity: state.windVolume * state.windVolume * 0.7, animation: `oa-nature-wind ${2.6 - state.windIntensity * 1.2}s ease-in-out ${line.delay} infinite` }} />
-                ))}
-              </div>
-
-              {/* Bottom status bar */}
-              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px', zIndex: 7, display: 'flex', justifyContent: 'space-between', alignItems: 'end', fontSize: '9px', fontWeight: 900, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.72)' }}>
-                <span>{state.windowClosed ? t('oaNatureInterior') : t('oaNatureOpenAir')}</span>
-                <span>{state.enabled ? 'ON' : 'OFF'}</span>
-              </div>
-            </div>
+            <OaNatureDisplay
+              palette={display}
+              enabled={state.enabled}
+              windowClosed={state.windowClosed}
+              rainVolume={state.rainVolume}
+              windVolume={state.windVolume}
+              windIntensity={state.windIntensity}
+              thunderVolume={state.thunderVolume}
+              flashOpacity={flashOpacity}
+              labels={{
+                place: state.windowClosed ? t('oaNatureInterior') : t('oaNatureOpenAir'),
+                rain: t('oaNatureRain'),
+                wind: t('oaNatureWind'),
+                thunder: t('oaNatureThunder'),
+              }}
+              onNextPalette={() => {
+                const next = (displayColorIdx + 1) % NATURE_PALETTES.length;
+                setDisplayColorIdx(next);
+                localStorage.setItem('oaNatureDisplayColor', next.toString());
+              }}
+            />
           </div>
         </div>
       </motion.div>
-      <style>{`
-        @keyframes oa-nature-rain {
-          from { transform: translateY(-30px) translateX(0) rotate(-12deg); }
-          to { transform: translateY(310px) translateX(50px) rotate(-12deg); }
-        }
-        @keyframes oa-nature-wind {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(390px); }
-        }
-        @keyframes oa-nature-grass {
-          0% { transform: rotate(-${grassSwayAngle}deg); }
-          50% { transform: rotate(${grassSwayAngle}deg); }
-          100% { transform: rotate(-${grassSwayAngle}deg); }
-        }
-      `}</style>
     </div>
   );
 }

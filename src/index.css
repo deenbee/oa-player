@@ -1893,3 +1893,30 @@ html[data-thumb="retro-square"] {
   --slider-thumb-border: 1px solid rgba(0, 0, 0, 0.4);
   --slider-thumb-mt: 0px;
 }
+/* Base del brazo del vinilo: un clic lo oculta o lo muestra */
+.vinyl-arm-base {
+  cursor: pointer;
+  pointer-events: all;
+  outline: none;
+  transition: opacity 0.2s ease;
+}
+
+.vinyl-arm-base.arm-hidden {
+  opacity: 0.45;
+}
+
+.vinyl-arm-base:hover,
+.vinyl-arm-base:focus-visible {
+  opacity: 1;
+}
+
+.vinyl-arm-ring {
+  opacity: 0.8;
+  transition: stroke-width 0.2s ease;
+}
+
+.vinyl-arm-base:hover .vinyl-arm-ring,
+.vinyl-arm-base:focus-visible .vinyl-arm-ring {
+  opacity: 1;
+  stroke-width: 2.5;
+}

@@ -8,12 +8,15 @@ interface VinylDiskProps {
   vinylControls: any;
   design: VinylDesign;
   onCycleDesign: () => void;
+  /** Brazo opcional, fijo por encima del disco que gira. */
+  arm?: React.ReactNode;
 }
 
 export const VinylDisk: React.FC<VinylDiskProps> = ({
   vinylControls,
   design,
   onCycleDesign,
+  arm,
 }) => {
   const [language] = useState(() => {
     const saved = localStorage.getItem('language');
@@ -146,6 +149,7 @@ export const VinylDisk: React.FC<VinylDiskProps> = ({
           {renderLabelContent()}
         </div>
       </motion.div>
+      {arm}
     </div>
   );
 };
